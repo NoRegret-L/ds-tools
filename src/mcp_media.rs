@@ -82,12 +82,37 @@ fn filename(name: &str) -> Result<&str> {
     if name.is_empty()
         || name.starts_with('.')
         || name.ends_with(['.', ' '])
-        || name.chars().any(|c| c.is_control() || "\\/:*?\"<>|".contains(c))
+        || name
+            .chars()
+            .any(|c| c.is_control() || "\\/:*?\"<>|".contains(c))
         || matches!(
-            name.split('.').next().unwrap_or("").to_ascii_uppercase().as_str(),
-            "CON" | "PRN" | "AUX" | "NUL" | "COM1" | "COM2" | "COM3" | "COM4"
-                | "COM5" | "COM6" | "COM7" | "COM8" | "COM9" | "LPT1" | "LPT2"
-                | "LPT3" | "LPT4" | "LPT5" | "LPT6" | "LPT7" | "LPT8" | "LPT9"
+            name.split('.')
+                .next()
+                .unwrap_or("")
+                .to_ascii_uppercase()
+                .as_str(),
+            "CON"
+                | "PRN"
+                | "AUX"
+                | "NUL"
+                | "COM1"
+                | "COM2"
+                | "COM3"
+                | "COM4"
+                | "COM5"
+                | "COM6"
+                | "COM7"
+                | "COM8"
+                | "COM9"
+                | "LPT1"
+                | "LPT2"
+                | "LPT3"
+                | "LPT4"
+                | "LPT5"
+                | "LPT6"
+                | "LPT7"
+                | "LPT8"
+                | "LPT9"
         )
     {
         bail!("use a simple filename in the local media directory, not a path");
@@ -212,7 +237,11 @@ async fn call_in_dir(name: &str, args: &Value, root: &Path) -> Result<Value> {
             let limit = max_chars(args)?;
             let destination = match args.get("output") {
                 None => None,
-                Some(_) => Some(output(root, required_string(args, "output")?, &["md", "txt"])?),
+                Some(_) => Some(output(
+                    root,
+                    required_string(args, "output")?,
+                    &["md", "txt"],
+                )?),
             };
             let result = media::ocr_result(&file, purpose).await?;
             let (text, incomplete) = media::ocr_text(&result)?;
@@ -255,8 +284,19 @@ mod tests {
     #[test]
     fn filenames_cannot_escape_staging_directory() {
         for name in [
-            "", ".", "..", "../key", "dir/file", "dir\\file", "/tmp/x", "C:\\key",
-            "file:secret", "NUL.wav", "foo.", "foo ", ".hidden",
+            "",
+            ".",
+            "..",
+            "../key",
+            "dir/file",
+            "dir\\file",
+            "/tmp/x",
+            "C:\\key",
+            "file:secret",
+            "NUL.wav",
+            "foo.",
+            "foo ",
+            ".hidden",
         ] {
             assert!(filename(name).is_err(), "{name}");
         }
@@ -273,10 +313,8 @@ mod tests {
 
     #[tokio::test]
     async fn invalid_inputs_fail_before_api_requests() {
-        let dir = std::env::temp_dir().join(format!(
-            "ds-mcp-media-test-{:016x}",
-            rand::random::<u64>()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("ds-mcp-media-test-{:016x}", rand::random::<u64>()));
         fs::create_dir(&dir).unwrap();
         let dir = dir.canonicalize().unwrap();
         fs::write(dir.join("existing.wav"), b"keep").unwrap();
@@ -294,13 +332,9 @@ mod tests {
         )
         .await
         .is_err());
-        assert!(call_in_dir(
-            "deepseek_ocr",
-            &json!({"file":"../key"}),
-            &dir
-        )
-        .await
-        .is_err());
+        assert!(call_in_dir("deepseek_ocr", &json!({"file":"../key"}), &dir)
+            .await
+            .is_err());
         assert_eq!(fs::read(dir.join("existing.wav")).unwrap(), b"keep");
         fs::remove_dir_all(dir).unwrap();
     }
