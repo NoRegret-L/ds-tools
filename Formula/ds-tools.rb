@@ -1,17 +1,17 @@
 class DsTools < Formula
   desc "DeepSeek ASR, OCR, Fetch, Search and TTS CLI"
   homepage "https://github.com/NoRegret-L/ds-tools"
-  version "0.7.0"
+  version "0.8.0"
   license any_of: ["MIT", "Apache-2.0"]
   depends_on :macos
 
   on_arm do
-    url "https://github.com/NoRegret-L/ds-tools/releases/download/v0.7.0/ds-tools-v0.7.0-macos-aarch64.tar.gz"
-    sha256 "724746db8287c892c2cc2c40b59343f2feb13cc20498274f7d82c5d9417a8fd3"
+    url "https://github.com/NoRegret-L/ds-tools/releases/download/v0.8.0/ds-tools-v0.8.0-macos-aarch64.tar.gz"
+    sha256 "7f9e647cab822e3f0e7043f88c5f1b528a8c5609f83d46003e0923284808861c"
   end
   on_intel do
-    url "https://github.com/NoRegret-L/ds-tools/releases/download/v0.7.0/ds-tools-v0.7.0-macos-x86_64.tar.gz"
-    sha256 "692377a7d08f871e311943d1ed395929350f4e8705bc73ee55494b956ec826de"
+    url "https://github.com/NoRegret-L/ds-tools/releases/download/v0.8.0/ds-tools-v0.8.0-macos-x86_64.tar.gz"
+    sha256 "d903708c7b5b2220e798d1ffeee08783b4951cb591eb0faf894ca3e20a947437"
   end
 
   def install
