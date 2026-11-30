@@ -6,6 +6,7 @@ mod commands;
 mod config;
 mod credentials;
 mod mcp;
+mod mcp_media;
 mod media;
 mod migration;
 mod opencode;

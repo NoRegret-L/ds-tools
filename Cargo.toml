@@ -1,6 +1,6 @@
 [package]
 name = "ds-tools"
-version = "0.7.0"
+version = "0.8.0"
 edition = "2021"
 rust-version = "1.75"
 description = "Unofficial DeepSeek Search, Fetch, OCR, ASR and TTS CLI and MCP server"

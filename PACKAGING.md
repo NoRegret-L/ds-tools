@@ -27,7 +27,7 @@ Use `brew upgrade NoRegret-L/ds-tools/ds-tools`. macOS deployment target is 13.0
 Download the DEB from [Releases](https://github.com/NoRegret-L/ds-tools/releases/latest).
 
 ```sh
-sudo apt install ./ds-tools_0.7.0_amd64.deb
+sudo apt install ./ds-tools_0.8.0_amd64.deb
 ds --version
 ```
 
