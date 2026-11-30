@@ -43,3 +43,7 @@ Debian compatibility requires testing; the build runs on Ubuntu 22.04. Native Wi
 5. If the release upload succeeds but the manifest commit fails, download the release assets into dist and run python3 scripts/package-manifests.py vX.Y.Z NoRegret-L/seekfetch-rs dist . ; review and commit Formula/ and bucket/. Do not overwrite a published release.
 
 No Homebrew Core or official Scoop bucket submission is included; initial tap/bucket registration is required. Existing install.sh uses upstream releases.
+
+## CI performance
+
+A single CI and Release workflow runs formatting first, then platform builds, tests and packaging once per PR revision or main update. New PR revisions cancel obsolete runs; tag publishing is serialized and is never cancelled by PR activity. Linux and macOS tests reuse the release profile dependencies. Windows keeps native tests and the GNU release executable smoke test. The pinned cargo-deb release binary is SHA256-verified, with a source-install fallback for incompatible runners. Generated manifest-only commits do not trigger a second full build. Publication remains tag-only (or manual dispatch with an existing tag).

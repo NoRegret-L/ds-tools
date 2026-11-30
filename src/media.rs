@@ -22,7 +22,10 @@ fn file_part(path: &Path, limit: u64) -> Result<Part> {
     let mut data = Vec::new();
     file.take(limit + 1).read_to_end(&mut data)?;
     if data.is_empty() || data.len() as u64 > limit {
-        bail!("input must be nonempty and at most {} MiB", limit / (1024 * 1024));
+        bail!(
+            "input must be nonempty and at most {} MiB",
+            limit / (1024 * 1024)
+        );
     }
     let name = path
         .file_name()
