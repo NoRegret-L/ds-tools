@@ -262,3 +262,16 @@ src/
 ## License
 
 Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE) at your option.
+
+### DeepSeek media commands (v0.7.0)
+
+```sh
+seekfetch asr speech.wav --output transcript.txt
+seekfetch asr speech.ogg --json
+seekfetch ocr document.pdf --output document.md
+seekfetch ocr image.png --purpose rich_layout_recognition --json
+seekfetch tts "Hello from DeepSeek" --voice stella --output speech.wav
+seekfetch tts --input document.md --voice tide --output document.wav
+```
+
+All five commands use the existing DeepSeek credentials and base URL. ASR accepts PCM16 WAV or Ogg Opus (8 MiB, 120 seconds); OCR accepts documents/images (100 MiB, 1000 pages). OCR preserves raw layout markers; partial pages return exit code 9. TTS uses the full-text HTTP API, WAV or raw PCM (24 kHz mono signed 16-bit), not WebSocket. New output files must not already exist. Uploaded files and synthesized audio are not cached. Media calls are counted in usage; the existing cost estimate covers only Search/Fetch. Media calls are not retried automatically because interrupted requests may still be charged. Check account usage before retrying. Official [ASR](https://api-docs.deepseek.com/guides/asr/), [OCR](https://api-docs.deepseek.com/guides/ocr/), [TTS](https://api-docs.deepseek.com/guides/tts/) documentation. New media commands are CLI-only in this version; existing MCP tools are unchanged.

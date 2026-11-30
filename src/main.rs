@@ -6,6 +6,7 @@ mod commands;
 mod config;
 mod credentials;
 mod mcp;
+mod media;
 mod opencode;
 mod output;
 mod usage;
@@ -70,6 +71,21 @@ async fn dispatch(command: Command) -> anyhow::Result<i32> {
             refresh,
             output,
         } => commands::fetch(urls, input, max_chars, json, no_cache, refresh, output).await,
+        Command::Asr { file, json, output } => media::asr(file, json, output).await,
+        Command::Ocr {
+            file,
+            purpose,
+            json,
+            output,
+        } => media::ocr(file, purpose, json, output).await,
+        Command::Tts {
+            text,
+            input,
+            voice,
+            format,
+            keep_markdown,
+            output,
+        } => media::tts(text, input, voice, format, keep_markdown, output).await,
         Command::Balance { json, output } => commands::balance(json, output).await,
         Command::Opencode {
             json,

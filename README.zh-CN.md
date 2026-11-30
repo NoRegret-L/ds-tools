@@ -262,3 +262,16 @@ src/
 ## 许可证
 
 以下两种许可证任选其一：[MIT](LICENSE-MIT) 或 [Apache-2.0](LICENSE-APACHE)。
+
+## DeepSeek 多媒体 CLI（v0.7.0）
+
+```powershell
+seekfetch asr speech.wav --output transcript.txt
+seekfetch asr speech.ogg --json
+seekfetch ocr document.pdf --output document.md
+seekfetch ocr image.png --purpose rich_layout_recognition --json
+seekfetch tts "你好，DeepSeek" --voice stella --output speech.wav
+seekfetch tts --input document.md --voice tide --output document.wav
+```
+
+沿用原有 DeepSeek API Key 和 base_url。ASR 支持 PCM16 WAV/Ogg Opus（8 MiB、120 秒）；OCR 支持文档和图片（100 MiB、1000 页），保留布局标记，部分页面截断时返回退出码 9。TTS 支持全文 HTTP 调用与 WAV/PCM 输出，不包括 WebSocket。新命令拒绝覆盖已有输出文件，不缓存上传文件或合成音频，不自动重试可能已扣费的请求。usage 记录媒体调用次数，旧费用估算仅包含 Search/Fetch。新增功能暂限 CLI，MCP 接口不变。官方文档：[ASR](https://api-docs.deepseek.com/zh-cn/guides/asr/)、[OCR](https://api-docs.deepseek.com/zh-cn/guides/ocr/)、[TTS](https://api-docs.deepseek.com/zh-cn/guides/tts/)。

@@ -1,9 +1,9 @@
 [package]
 name = "seekfetch-rs"
-version = "0.6.1"
+version = "0.7.0"
 edition = "2021"
 rust-version = "1.75"
-description = "Unofficial MCP server and CLI for DeepSeek Search/Fetch, written in Rust"
+description = "Unofficial DeepSeek Search, Fetch, OCR, ASR and TTS CLI and MCP server"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/Halo94361/seekfetch-rs"
 homepage = "https://github.com/Halo94361/seekfetch-rs"
@@ -23,7 +23,7 @@ clap = { version = "4", features = ["derive"] }
 clap_complete = "4"
 dirs = "5"
 rand = "0.8"
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip", "multipart"] }
 rpassword = "7"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
