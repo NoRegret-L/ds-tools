@@ -1,0 +1,13 @@
+{
+  "version": "0.7.0",
+  "description": "DeepSeek ASR, OCR, Fetch, Search and TTS CLI",
+  "homepage": "https://github.com/NoRegret-L/ds-tools",
+  "license": "MIT|Apache-2.0",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/NoRegret-L/ds-tools/releases/download/v0.7.0/ds-tools-v0.7.0-windows-x86_64.exe#/ds.exe",
+      "hash": "46abb312d6efa1d26b4e38f97b35d493c654d43a9b9f2253aea4ee489f261f1a"
+    }
+  },
+  "bin": "ds.exe"
+}
