@@ -1,6 +1,6 @@
 [package]
 name = "seekfetch-rs"
-version = "0.6.0"
+version = "0.6.1"
 edition = "2021"
 rust-version = "1.75"
 description = "Unofficial MCP server and CLI for DeepSeek Search/Fetch, written in Rust"
@@ -34,3 +34,15 @@ toml = "0.8"
 lto = true
 codegen-units = 1
 strip = true
+
+[package.metadata.deb]
+name = "seekfetch"
+maintainer = "seekfetch-rs contributors"
+section = "utils"
+depends = "$auto"
+assets = [
+    ["target/release/seekfetch", "usr/bin/seekfetch", "755"],
+    ["README.md", "usr/share/doc/seekfetch/README.md", "644"],
+    ["LICENSE-MIT", "usr/share/doc/seekfetch/LICENSE-MIT", "644"],
+    ["LICENSE-APACHE", "usr/share/doc/seekfetch/LICENSE-APACHE", "644"],
+]
