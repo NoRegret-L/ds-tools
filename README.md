@@ -25,6 +25,8 @@ Known server-side extraction behavior (observed, not configurable): HTML tables 
 
 ## Install
 
+For this fork's Homebrew, Scoop and Debian/Ubuntu packages, see [package installation](PACKAGING.md). The original upstream installation options below are retained.
+
 Linux x86_64, installs `seekfetch` into `~/.local/bin`:
 
 ```bash

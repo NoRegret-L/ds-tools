@@ -191,7 +191,12 @@ pub fn load_key() -> Result<String> {
 }
 
 fn machine_key() -> Result<[u8; 32]> {
-    let material = format!("{}\n{}", machine_id(), user_name());
+    let id = machine_id();
+    #[cfg(target_os = "macos")]
+    if id.is_empty() {
+        bail!("cannot read the macOS platform UUID; use an environment API key instead");
+    }
+    let material = format!("{}\n{}", id, user_name());
     let mut key = [0u8; 32];
     Argon2::default()
         .hash_password_into(material.as_bytes(), KDF_SALT, &mut key)
@@ -199,7 +204,7 @@ fn machine_key() -> Result<[u8; 32]> {
     Ok(key)
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macos")))]
 fn machine_id() -> String {
     for candidate in ["/etc/machine-id", "/var/lib/dbus/machine-id"] {
         if let Ok(id) = std::fs::read_to_string(candidate) {
@@ -210,6 +215,26 @@ fn machine_id() -> String {
         }
     }
     "unknown-machine".to_string()
+}
+
+#[cfg(target_os = "macos")]
+fn machine_id() -> String {
+    let Ok(output) = std::process::Command::new("/usr/sbin/ioreg")
+        .args(["-rd1", "-c", "IOPlatformExpertDevice"])
+        .output()
+    else {
+        return String::new();
+    };
+    if !output.status.success() {
+        return String::new();
+    }
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .find_map(|line| {
+            let (key, value) = line.split_once('=')?;
+            (key.trim() == "\"IOPlatformUUID\"").then(|| value.trim().trim_matches('"').to_string())
+        })
+        .unwrap_or_default()
 }
 
 #[cfg(windows)]

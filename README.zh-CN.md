@@ -1,5 +1,7 @@
 # seekfetch-rs
 
+本 fork 的 Homebrew、Scoop 和 Debian/Ubuntu 安装方式见 [PACKAGING.md](PACKAGING.md)。原项目的安装方式保留。
+
 [English](README.md) | **简体中文**
 
 面向 [DeepSeek Search/Fetch API](https://api-docs.deepseek.com/zh-cn/guides/search) 的非官方 MCP 服务器与 CLI，另附 OpenCode Go 额度查询，以单个 Rust 二进制分发。仓库和 Cargo 包名为 `seekfetch-rs`，安装后的二进制仍为 `seekfetch`。
