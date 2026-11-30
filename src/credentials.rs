@@ -232,8 +232,7 @@ fn machine_id() -> String {
         .lines()
         .find_map(|line| {
             let (key, value) = line.split_once('=')?;
-            (key.trim() == "\"IOPlatformUUID\"")
-                .then(|| value.trim().trim_matches('"').to_string())
+            (key.trim() == "\"IOPlatformUUID\"").then(|| value.trim().trim_matches('"').to_string())
         })
         .unwrap_or_default()
 }
