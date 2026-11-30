@@ -11,6 +11,7 @@ pub const KEY_ENV: &str = "DEEPSEEK_API_KEY";
 pub const OPENCODE_KEY_ENV: &str = "OPENCODE_API_KEY";
 
 const FILE_VERSION: u8 = 1;
+// Keep the original KDF domain for existing encrypted credentials.
 const KDF_SALT: &[u8] = b"seekfetch credential v1";
 const NONCE_LEN: usize = 24;
 
@@ -29,16 +30,16 @@ impl KeyStore {
         label: "DeepSeek",
         env_var: KEY_ENV,
         file_name: "credentials",
-        set_key_command: "seekfetch config set-key",
-        import_command: "seekfetch config import",
+        set_key_command: "ds config set-key",
+        import_command: "ds config import",
     };
 
     pub const OPENCODE: Self = Self {
         label: "OpenCode Go",
         env_var: OPENCODE_KEY_ENV,
         file_name: "credentials-opencode",
-        set_key_command: "seekfetch opencode set-key",
-        import_command: "seekfetch opencode import",
+        set_key_command: "ds opencode set-key",
+        import_command: "ds opencode import",
     };
 
     pub fn env_var(&self) -> &'static str {
@@ -48,7 +49,7 @@ impl KeyStore {
     pub fn path(&self) -> Result<PathBuf> {
         let dir = dirs::config_dir()
             .context("cannot locate the platform config directory")?
-            .join("seekfetch");
+            .join("ds-tools");
         Ok(dir.join(self.file_name))
     }
 
@@ -360,7 +361,7 @@ mod tests {
     fn missing_key_message_names_the_provider_commands() {
         let message = KeyStore::OPENCODE.missing_key_message();
         assert!(message.contains("OpenCode Go"));
-        assert!(message.contains("seekfetch opencode set-key"));
+        assert!(message.contains("ds opencode set-key"));
         assert!(message.contains("OPENCODE_API_KEY"));
     }
 }

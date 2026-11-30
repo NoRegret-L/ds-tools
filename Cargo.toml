@@ -1,17 +1,17 @@
 [package]
-name = "seekfetch-rs"
-version = "0.6.1"
+name = "ds-tools"
+version = "0.7.0"
 edition = "2021"
 rust-version = "1.75"
-description = "Unofficial MCP server and CLI for DeepSeek Search/Fetch, written in Rust"
+description = "Unofficial DeepSeek Search, Fetch, OCR, ASR and TTS CLI and MCP server"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/Halo94361/seekfetch-rs"
-homepage = "https://github.com/Halo94361/seekfetch-rs"
+repository = "https://github.com/NoRegret-L/ds-tools"
+homepage = "https://github.com/NoRegret-L/ds-tools"
 keywords = ["mcp", "deepseek", "search", "cli", "rust"]
 categories = ["command-line-utilities", "api-bindings"]
 
 [[bin]]
-name = "seekfetch"
+name = "ds"
 path = "src/main.rs"
 
 [dependencies]
@@ -23,7 +23,7 @@ clap = { version = "4", features = ["derive"] }
 clap_complete = "4"
 dirs = "5"
 rand = "0.8"
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip", "multipart"] }
 rpassword = "7"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -31,18 +31,17 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "sync"
 toml = "0.8"
 
 [profile.release]
-lto = true
-codegen-units = 1
+lto = "thin"
 strip = true
 
 [package.metadata.deb]
-name = "seekfetch"
+name = "ds-tools"
 maintainer = "seekfetch-rs contributors"
 section = "utils"
 depends = "$auto"
 assets = [
-    ["target/release/seekfetch", "usr/bin/seekfetch", "755"],
-    ["README.md", "usr/share/doc/seekfetch/README.md", "644"],
-    ["LICENSE-MIT", "usr/share/doc/seekfetch/LICENSE-MIT", "644"],
-    ["LICENSE-APACHE", "usr/share/doc/seekfetch/LICENSE-APACHE", "644"],
+    ["target/release/ds", "usr/bin/ds", "755"],
+    ["README.md", "usr/share/doc/ds-tools/README.md", "644"],
+    ["LICENSE-MIT", "usr/share/doc/ds-tools/LICENSE-MIT", "644"],
+    ["LICENSE-APACHE", "usr/share/doc/ds-tools/LICENSE-APACHE", "644"],
 ]

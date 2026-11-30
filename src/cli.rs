@@ -4,7 +4,7 @@ use clap::{Parser, Subcommand};
 use clap_complete::Shell;
 
 #[derive(Debug, Parser)]
-#[command(name = "seekfetch", version, about)]
+#[command(name = "ds", version, about)]
 pub struct Cli {
     #[command(subcommand)]
     pub command: Command,
@@ -90,6 +90,47 @@ pub enum Command {
         /// Write the output to this file instead of stdout
         #[arg(short, long, value_name = "PATH")]
         output: Option<PathBuf>,
+    },
+
+    /// Recognize an audio file using DeepSeek ASR
+    Asr {
+        /// 16-bit PCM WAV or Ogg Opus (max 8 MiB and 120 seconds)
+        file: PathBuf,
+        #[arg(long)]
+        json: bool,
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+    },
+
+    /// Recognize text in a document or image using DeepSeek OCR
+    Ocr {
+        /// Document or image (max 100 MiB and 1000 pages)
+        file: PathBuf,
+        #[arg(long, default_value = "text_recognition", value_parser = ["text_recognition", "rich_layout_recognition"])]
+        purpose: String,
+        #[arg(long)]
+        json: bool,
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+    },
+
+    /// Convert text to audio using DeepSeek TTS
+    Tts {
+        /// Text to speak; reads UTF-8 stdin if omitted
+        text: Option<String>,
+        /// Read a UTF-8 text file instead of an argument or stdin
+        #[arg(long, conflicts_with = "text")]
+        input: Option<PathBuf>,
+        #[arg(long, default_value = "stella", value_parser = ["stella", "tide"])]
+        voice: String,
+        #[arg(long, default_value = "wav", value_parser = ["wav", "pcm"])]
+        format: String,
+        /// Keep Markdown formatting rather than filtering it
+        #[arg(long)]
+        keep_markdown: bool,
+        /// Destination audio file (must not already exist)
+        #[arg(short, long)]
+        output: PathBuf,
     },
 
     /// Show the DeepSeek account balance

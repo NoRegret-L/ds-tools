@@ -118,6 +118,23 @@ impl std::fmt::Display for ApiError {
 
 impl std::error::Error for ApiError {}
 
+pub enum MediaBody {
+    Multipart(reqwest::multipart::Form),
+    Json(serde_json::Value),
+}
+
+pub fn media_transport_error(err: reqwest::Error) -> ApiError {
+    let kind = if err.is_timeout() {
+        ErrorKind::Timeout
+    } else {
+        ErrorKind::Network
+    };
+    ApiError::new(
+        kind,
+        "media request interrupted; check network and account usage before retrying",
+    )
+}
+
 pub struct DeepSeekClient {
     http: reqwest::Client,
     config: Config,
@@ -138,7 +155,7 @@ impl DeepSeekClient {
     pub fn new(config: Config, api_key: String) -> Result<Self> {
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(config.timeout_s))
-            .user_agent(concat!("seekfetch/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("ds-tools/", env!("CARGO_PKG_VERSION")))
             .build()?;
         Ok(Self {
             http,
@@ -207,6 +224,41 @@ impl DeepSeekClient {
             url: url.to_string(),
             content: crate::clean::clean_markdown(&response.content),
         })
+    }
+
+    /// Send a paid media request exactly once. A timeout can occur after billing.
+    pub async fn media_request(
+        &self,
+        path: &str,
+        body: MediaBody,
+        minimum_timeout_s: u64,
+    ) -> Result<reqwest::Response> {
+        throttle(self.config.min_interval()).await;
+        let url = format!("{}{}", self.config.base_url.trim_end_matches('/'), path);
+        let request = self
+            .http
+            .post(url)
+            .bearer_auth(&self.api_key)
+            .timeout(Duration::from_secs(
+                self.config.timeout_s.max(minimum_timeout_s),
+            ));
+        let request = match body {
+            MediaBody::Multipart(form) => request.multipart(form),
+            MediaBody::Json(value) => request.json(&value),
+        };
+        let response = request.send().await.map_err(media_transport_error)?;
+        if response.status().is_success() {
+            return Ok(response);
+        }
+        let status = response.status();
+        let detail = error_detail(response, &self.api_key).await;
+        let (kind, message) = map_error(status, &detail);
+        let message = if status == StatusCode::TOO_MANY_REQUESTS {
+            "rate limited (429); media requests are not retried automatically".to_string()
+        } else {
+            message
+        };
+        Err(ApiError::new(kind, message).into())
     }
 
     pub async fn balance(&self) -> Result<Balance> {

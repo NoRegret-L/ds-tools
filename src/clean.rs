@@ -6,7 +6,7 @@
 //! legitimate backslash there is indistinguishable from an artifact — instead
 //! a hint line is injected at the top of any block that contains artifacts.
 
-const CODE_BLOCK_HINT: &str = "[seekfetch note] this code block may contain extractor escape artifacts (e.g. \\( or \\{ standing for the literal character); interpret them by meaning";
+const CODE_BLOCK_HINT: &str = "[ds note] this code block may contain extractor escape artifacts (e.g. \\( or \\{ standing for the literal character); interpret them by meaning";
 
 pub fn clean_markdown(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 128);

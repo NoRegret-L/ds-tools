@@ -1,12 +1,12 @@
-# seekfetch-rs
+# ds-tools
 
-本 fork 的 Homebrew、Scoop 和 Debian/Ubuntu 安装方式见 [PACKAGING.md](PACKAGING.md)。原项目的安装方式保留。
+Homebrew、Scoop 和 Debian/Ubuntu 安装方式见 [PACKAGING.md](PACKAGING.md)。
 
 [English](README.md) | **简体中文**
 
-面向 [DeepSeek Search/Fetch API](https://api-docs.deepseek.com/zh-cn/guides/search) 的非官方 MCP 服务器与 CLI，另附 OpenCode Go 额度查询，以单个 Rust 二进制分发。仓库和 Cargo 包名为 `seekfetch-rs`，安装后的二进制仍为 `seekfetch`。
+非官方 DeepSeek 五合一 CLI，整合 ASR、OCR、Fetch、Search、TTS，保留原有 Search/Fetch MCP 和 OpenCode Go 额度查询。仓库和软件包名为 `ds-tools`，二进制命令为 `ds`。基于 [seekfetch-rs](https://github.com/Halo94361/seekfetch-rs) 的 Fork。
 
-CLI、加密凭据存储和 MCP 服务器均已完整实现。`seekfetch doctor` 会检查配置、凭据和 API 连通性。
+CLI、加密凭据存储和 MCP 服务器均已完整实现。`ds doctor` 会检查配置、凭据和 API 连通性。
 
 ## 为什么
 
@@ -30,18 +30,18 @@ CLI、加密凭据存储和 MCP 服务器均已完整实现。`seekfetch doctor`
 Linux x86_64，安装到 `~/.local/bin`：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Halo94361/seekfetch-rs/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/NoRegret-L/ds-tools/main/install.sh | sh
 ```
 
-用 `PREFIX=/usr/local/bin` 指定其他安装目录。预编译 Windows 二进制和历史版本附在 [GitHub Releases](https://github.com/Halo94361/seekfetch-rs/releases)：
+用 `PREFIX=/usr/local/bin` 指定其他安装目录。预编译 Windows 二进制和历史版本附在 [GitHub Releases](https://github.com/NoRegret-L/ds-tools/releases)：
 
-- `seekfetch-vX.Y.Z-linux-x86_64`（Linux）
-- `seekfetch-vX.Y.Z-windows-x86_64.exe`（Windows）
+- `ds-tools-vX.Y.Z-linux-x86_64`（Linux）
+- `ds-tools-vX.Y.Z-windows-x86_64.exe`（Windows）
 
 或从源码安装：
 
 ```bash
-git clone https://github.com/Halo94361/seekfetch-rs && cargo install --path ./seekfetch-rs --locked
+git clone https://github.com/NoRegret-L/ds-tools && cargo install --path ./ds-tools --locked
 ```
 
 在 Linux 上交叉编译 Windows GNU 版本时，给 `cargo build --release` 加上 `--target x86_64-pc-windows-gnu`。
@@ -49,7 +49,7 @@ git clone https://github.com/Halo94361/seekfetch-rs && cargo install --path ./se
 Shell 补全在运行时生成：
 
 ```bash
-seekfetch completions bash > ~/.local/share/bash-completion/completions/seekfetch
+ds completions bash > ~/.local/share/bash-completion/completions/ds
 # 也支持：zsh、fish、powershell、elvish
 ```
 
@@ -61,7 +61,7 @@ seekfetch completions bash > ~/.local/share/bash-completion/completions/seekfetc
 {
   "mcpServers": {
     "deepseek": {
-      "command": "/path/to/seekfetch",
+      "command": "/path/to/ds",
       "args": ["mcp"],
       "deferred": true
     }
@@ -72,23 +72,23 @@ seekfetch completions bash > ~/.local/share/bash-completion/completions/seekfetc
 ## CLI
 
 ```bash
-seekfetch search "rust mcp server" --count 5
-seekfetch search "site:github.com rust" --json
-seekfetch search "deepseek" --min-rerank 1.5 --min-authority 3 --domain deepseek.com
-echo "rust mcp server" | seekfetch search            # 从 stdin 读取查询
-seekfetch fetch "https://example.com" --max-chars 20000
-seekfetch fetch url1 url2 url3                        # 批量：页面之间用 --- 分隔
-seekfetch fetch --input urls.txt --output pages.md    # 每行一个 URL，# 开头为注释
-cat urls.txt | seekfetch fetch                        # 从 stdin 批量读取
-seekfetch balance
-seekfetch opencode                                    # OpenCode Go 额度窗口
-seekfetch opencode --json                             # 结构化输出
-seekfetch usage                                       # 调用次数与预估费用
-seekfetch cache list [keyword]                        # 查看缓存请求
-seekfetch doctor
+ds search "rust mcp server" --count 5
+ds search "site:github.com rust" --json
+ds search "deepseek" --min-rerank 1.5 --min-authority 3 --domain deepseek.com
+echo "rust mcp server" | ds search            # 从 stdin 读取查询
+ds fetch "https://example.com" --max-chars 20000
+ds fetch url1 url2 url3                        # 批量：页面之间用 --- 分隔
+ds fetch --input urls.txt --output pages.md    # 每行一个 URL，# 开头为注释
+cat urls.txt | ds fetch                        # 从 stdin 批量读取
+ds balance
+ds opencode                                    # OpenCode Go 额度窗口
+ds opencode --json                             # 结构化输出
+ds usage                                       # 调用次数与预估费用
+ds cache list [keyword]                        # 查看缓存请求
+ds doctor
 ```
 
-`seekfetch balance` 通过 `GET /user/balance` 读取账户余额：
+`ds balance` 通过 `GET /user/balance` 读取账户余额：
 
 ```
 available: yes
@@ -102,7 +102,7 @@ CNY
 
 ### OpenCode Go 额度
 
-`seekfetch opencode` 直连公开的 OpenCode 代理（`GET https://opencode.ai/zen/go/v1/usage`），输出各额度窗口已用百分比：
+`ds opencode` 直连公开的 OpenCode 代理（`GET https://opencode.ai/zen/go/v1/usage`），输出各额度窗口已用百分比：
 
 ```
 rolling   7%  ok  resets 2026-10-23 10:53 UTC
@@ -115,11 +115,11 @@ monthly   1%  ok  resets 2026-11-23 05:35 UTC
 OpenCode Go 的 key 使用独立的加密文件（`credentials-opencode`），`OPENCODE_API_KEY` 可覆盖：
 
 ```bash
-seekfetch opencode set-key
-seekfetch opencode import --dotenv ~/.env --name OPENCODE_API_KEY
-seekfetch opencode show
-seekfetch opencode path
-seekfetch opencode clear
+ds opencode set-key
+ds opencode import --dotenv ~/.env --name OPENCODE_API_KEY
+ds opencode show
+ds opencode path
+ds opencode clear
 ```
 
 ### 批量抓取
@@ -131,28 +131,28 @@ seekfetch opencode clear
 搜索和抓取响应会缓存在本地（默认 TTL 24 小时），以节省计费调用并加速重复请求。缓存键使用归一化后的查询（去首尾空白、转小写、合并连续空白），因此细微的拼写差异仍能命中。条目保存原始请求，可按关键词检查：
 
 ```bash
-seekfetch cache stats                 # 条目数、大小、过期时间
-seekfetch cache list                  # 所有缓存请求，最新在前
-seekfetch cache list deepseek         # 关键词过滤（不区分大小写）
-seekfetch cache show deepseek         # 输出匹配条目的完整内容
-seekfetch cache clear                 # 删除所有条目
-seekfetch cache path                  # 打印缓存目录
-seekfetch search "..." --no-cache     # 单次调用绕过缓存
-seekfetch search "..." --refresh      # 强制重新请求并更新缓存条目
+ds cache stats                 # 条目数、大小、过期时间
+ds cache list                  # 所有缓存请求，最新在前
+ds cache list deepseek         # 关键词过滤（不区分大小写）
+ds cache show deepseek         # 输出匹配条目的完整内容
+ds cache clear                 # 删除所有条目
+ds cache path                  # 打印缓存目录
+ds search "..." --no-cache     # 单次调用绕过缓存
+ds search "..." --refresh      # 强制重新请求并更新缓存条目
 ```
 
-默认位置：`~/.cache/seekfetch`（Linux）、`%LOCALAPPDATA%\seekfetch`（Windows）。缓存问题不会导致请求失败——损坏的条目只视为未命中。
+默认位置：`~/.cache/ds-tools`（Linux）、`%LOCALAPPDATA%\ds-tools`（Windows）。缓存问题不会导致请求失败——损坏的条目只视为未命中。
 
 ### 用量统计
 
-每次 search/fetch/balance 调用（CLI 和 MCP）都会追加到 `~/.local/share/seekfetch/usage.jsonl`（Linux）。`seekfetch usage` 聚合日志：调用次数、失败次数、缓存命中（免费）、计费调用，以及按每 1000 次成功调用 ¥5 估算的费用。余额查询和缓存命中不计费；失败调用不计费。
+每次 search/fetch/balance 调用（CLI 和 MCP）都会追加到 `~/.local/share/ds-tools/usage.jsonl`（Linux）。`ds usage` 聚合日志：调用次数、失败次数、缓存命中（免费）、计费调用，以及按每 1000 次成功调用 ¥5 估算的费用。余额查询和缓存命中不计费；失败调用不计费。
 
 `--since YYYY-MM-DD` / `--until YYYY-MM-DD` 按 UTC 日期筛选（含首尾）；`--last 30d` 选择相对窗口（支持 `d`、`w`、`m`、`y`，其中 `m` = 30 天，`y` = 365 天）。`--group-by day|week|month` 按天/周/月分桶，周从周一开始；没有调用的桶不会输出。使用 `--group-by` 时，`--json` 返回桶数组而不是单个汇总。
 
 ```bash
-seekfetch usage --last 30d
-seekfetch usage --since 2026-09-01 --until 2026-09-30 --group-by day
-seekfetch usage --last 6m --group-by month --json
+ds usage --last 30d
+ds usage --since 2026-09-01 --until 2026-09-30 --group-by day
+ds usage --last 6m --group-by month --json
 ```
 
 ### 退出码
@@ -174,29 +174,29 @@ seekfetch usage --last 6m --group-by month --json
 
 DeepSeek 使用 `credentials`，OpenCode Go 使用 `credentials-opencode`，两者都是平台配置目录下的加密文件：
 
-- Linux：`~/.config/seekfetch/credentials`、`~/.config/seekfetch/credentials-opencode`
-- Windows：`%APPDATA%\seekfetch\credentials`、`%APPDATA%\seekfetch\credentials-opencode`
+- Linux：`~/.config/ds-tools/credentials`、`~/.config/ds-tools/credentials-opencode`
+- Windows：`%APPDATA%\ds-tools\credentials`、`%APPDATA%\ds-tools\credentials-opencode`
 
 每个 key 各有三种配置方式：
 
 ```bash
 # 交互式：stdin 是终端时隐藏输入
-seekfetch config set-key
+ds config set-key
 
 # 脚本 / agent：从 stdin 读取
-grep -E '^DEEPSEEK_API_KEY=' ~/.env | cut -d= -f2- | seekfetch config set-key --stdin
+grep -E '^DEEPSEEK_API_KEY=' ~/.env | cut -d= -f2- | ds config set-key --stdin
 
 # 推荐的 agent 方式：从 dotenv 文件导入，密钥不进入 argv
-seekfetch config import --dotenv ~/.env --name DEEPSEEK_API_KEY
+ds config import --dotenv ~/.env --name DEEPSEEK_API_KEY
 ```
 
-将 `~/.env` 替换为存放密钥的 dotenv 文件。环境变量 `DEEPSEEK_API_KEY` 会覆盖已存储的凭据；OpenCode Go 对应命令为 `seekfetch opencode set-key` / `seekfetch opencode import`，环境变量为 `OPENCODE_API_KEY`。密钥永远不会被打印；`config show` 只显示掩码值，API 错误信息在展示前也会清除密钥内容。`config path` 打印配置和两个凭据文件位置。
+将 `~/.env` 替换为存放密钥的 dotenv 文件。环境变量 `DEEPSEEK_API_KEY` 会覆盖已存储的凭据；OpenCode Go 对应命令为 `ds opencode set-key` / `ds opencode import`，环境变量为 `OPENCODE_API_KEY`。密钥永远不会被打印；`config show` 只显示掩码值，API 错误信息在展示前也会清除密钥内容。`config path` 打印配置和两个凭据文件位置。
 
 **威胁模型：** 文件使用由机器 ID 和用户名派生出的密钥加密，复制到另一台机器无法直接解密。它不能防御以同一用户（或 root）身份运行并刻意解密的进程。
 
 ## 配置
 
-`~/.config/seekfetch/config.toml`（可选；以下为默认值）：
+`~/.config/ds-tools/config.toml`（可选；以下为默认值）：
 
 ```toml
 base_url = "https://api.deepseek.com"
@@ -216,7 +216,7 @@ enabled = true
 
 `min_interval_ms` 设置当前进程内 API 请求的最小间隔（默认 200ms，即 5 QPS）。缓存命中不触发限流；设为 0 可关闭节流。
 
-`seekfetch config show` 打印生效配置、掩码后的密钥及其来源。
+`ds config show` 打印生效配置、掩码后的密钥及其来源。
 
 ## 开发
 
@@ -228,19 +228,18 @@ rustup target add x86_64-pc-windows-gnu
 cargo build --release --target x86_64-pc-windows-gnu
 ```
 
-CI 在 GitHub Actions 上构建 Linux 和 Windows GNU 产物。
+普通 PR 仅运行格式检查和 Linux 测试；Tag 发布构建 Linux、Windows GNU、macOS Intel 和 ARM64 产物。
 
 ## 发布
 
 创建 tag 并推送到两个 remote：
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
-git push github v0.1.0
+git tag v0.7.0
+git push origin v0.7.0
 ```
 
-`Release` 工作流会构建 Linux 和 Windows GNU 二进制并附加到 GitHub release。Gitea 镜像源码和 tag；release 资产放在 GitHub。
+`CI and Release` 工作流构建所有发布产物、生成校验和并更新软件包清单。
 
 ## 目录结构
 
@@ -262,3 +261,20 @@ src/
 ## 许可证
 
 以下两种许可证任选其一：[MIT](LICENSE-MIT) 或 [Apache-2.0](LICENSE-APACHE)。
+
+## DeepSeek 多媒体 CLI（v0.7.0）
+
+```powershell
+ds asr speech.wav --output transcript.txt
+ds asr speech.ogg --json
+ds ocr document.pdf --output document.md
+ds ocr image.png --purpose rich_layout_recognition --json
+ds tts "你好，DeepSeek" --voice stella --output speech.wav
+ds tts --input document.md --voice tide --output document.wav
+```
+
+沿用原有 DeepSeek API Key 和 base_url。ASR 支持 PCM16 WAV/Ogg Opus（8 MiB、120 秒）；OCR 支持文档和图片（100 MiB、1000 页），保留布局标记，部分页面截断时返回退出码 9。TTS 支持全文 HTTP 调用与 WAV/PCM 输出，不包括 WebSocket。新命令拒绝覆盖已有输出文件，不缓存上传文件或合成音频，不自动重试可能已扣费的请求。usage 记录媒体调用次数，旧费用估算仅包含 Search/Fetch。新增功能暂限 CLI，MCP 接口不变。官方文档：[ASR](https://api-docs.deepseek.com/zh-cn/guides/asr/)、[OCR](https://api-docs.deepseek.com/zh-cn/guides/ocr/)、[TTS](https://api-docs.deepseek.com/zh-cn/guides/tts/)。
+
+### 从 seekfetch 迁移
+
+先关闭旧程序。首次使用 `ds` 时自动将旧 `seekfetch` 配置、缓存和用量目录复制到缺失的 `ds-tools` 目录；不覆盖已有新目录，不删除旧数据，不复制符号链接。凭据加密参数保持不变，但早于 macOS UUID 修复的凭据可能需要重新录入。旧命令不提供别名；MCP 配置中的命令请改为 `ds` 或其绝对路径。用户自定义缓存路径保持原配置。

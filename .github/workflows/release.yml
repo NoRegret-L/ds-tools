@@ -1,14 +1,25 @@
-name: Release
+name: CI and Release
 on:
   push:
+    branches: [main]
     tags: ['v*']
-  pull_request:
     paths:
-      - '.github/workflows/release.yml'
+      - '.github/workflows/**'
       - 'scripts/package-manifests.py'
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'src/**'
+      - 'README.md'
+      - 'LICENSE-*'
+  pull_request:
+    paths:
+      - '.github/workflows/**'
+      - 'scripts/package-manifests.py'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'src/**'
+      - 'README.md'
+      - 'LICENSE-*'
   workflow_dispatch:
     inputs:
       tag:
@@ -17,8 +28,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: seekfetch-release-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
-  cancel-in-progress: false
+  group: ds-tools-release-${{ (github.event_name == 'pull_request' || github.event_name == 'push' && github.ref_type == 'branch') && github.ref || 'publish' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref_type == 'branch' && github.event_name == 'push' }}
 jobs:
   prepare:
     runs-on: ubuntu-22.04
@@ -28,18 +39,39 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Check Rust formatting before scheduling builders
+        run: cargo fmt --check
       - id: version
         env:
           REQUESTED_TAG: ${{ inputs.tag || github.ref_name }}
           EVENT: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
         run: |
           version=$(python3 -c 'import re; print(re.search(r"(?m)^version = \"([^\"]+)\"", open("Cargo.toml").read()).group(1))')
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          if [ "$EVENT" != pull_request ]; then
+          if [ "$EVENT" = workflow_dispatch ] || [ "$REF_TYPE" = tag ]; then
+            test "${GITHUB_REPOSITORY#*/}" = ds-tools
             test "$REQUESTED_TAG" = "v$version"
           fi
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
+  fast-test:
+    if: github.ref_type != 'tag' && github.event_name != 'workflow_dispatch'
+    needs: prepare
+    runs-on: ubuntu-22.04
+    env:
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked
+      - name: Verify manifest generator
+        run: python3 -m py_compile scripts/package-manifests.py
   linux-windows:
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     needs: prepare
     runs-on: ubuntu-22.04
     env:
@@ -52,60 +84,121 @@ jobs:
         with:
           targets: x86_64-pc-windows-gnu
       - uses: Swatinem/rust-cache@v2
-      - run: sudo apt-get update && sudo apt-get install -y mingw-w64
-      - run: cargo test --locked && cargo build --release --locked
+      - name: Ensure Windows GNU linker is installed
+        run: |
+          if ! command -v x86_64-w64-mingw32-gcc >/dev/null || ! command -v x86_64-w64-mingw32-g++ >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64
+          fi
+      - run: cargo test --release --locked && cargo build --release --locked
       - run: cargo build --release --locked --target x86_64-pc-windows-gnu
-      - run: cargo install cargo-deb --version 3.8.0 --locked
+      - name: Install verified cargo-deb binary (source fallback)
+        run: |
+          set -euo pipefail
+          if cargo deb --version 2>/dev/null | grep -Fxq 'cargo-deb 3.8.0'; then
+            exit 0
+          fi
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          if curl --fail --location --retry 3 --output "$tmp/cargo-deb.deb" https://github.com/kornelski/cargo-deb/releases/download/v3.8.0/cargo-deb_3.8.0-1_amd64.deb; then
+            echo "c6bd0a4affaa232814cc615b2597457f1d44fdfe1c8ebd643f3a491a1f244040  $tmp/cargo-deb.deb" | sha256sum --check
+            dpkg-deb -x "$tmp/cargo-deb.deb" "$tmp/extracted"
+            if "$tmp/extracted/usr/bin/cargo-deb" --version 2>/dev/null | grep -Fxq 'cargo-deb 3.8.0'; then
+              install -m 755 "$tmp/extracted/usr/bin/cargo-deb" "$CARGO_HOME/bin/cargo-deb"
+              exit 0
+            fi
+          fi
+          cargo install cargo-deb --version '=3.8.0' --locked
       - name: Package Linux and Windows
         run: |
           set -euo pipefail
           version=${RELEASE_TAG#v}
           mkdir -p dist
-          cp target/release/seekfetch "dist/seekfetch-${RELEASE_TAG}-linux-x86_64"
-          cp target/x86_64-pc-windows-gnu/release/seekfetch.exe "dist/seekfetch-${RELEASE_TAG}-windows-x86_64.exe"
-          cargo deb --no-build --output "dist/seekfetch_${version}_amd64.deb"
-          dpkg-deb --info "dist/seekfetch_${version}_amd64.deb"
-          sudo apt-get install -y "./dist/seekfetch_${version}_amd64.deb"
-          /usr/bin/seekfetch --version
+          cp target/release/ds "dist/ds-tools-${RELEASE_TAG}-linux-x86_64"
+          cp target/x86_64-pc-windows-gnu/release/ds.exe "dist/ds-tools-${RELEASE_TAG}-windows-x86_64.exe"
+          cargo deb --no-build --output "dist/ds-tools_${version}_amd64.deb"
+          dpkg-deb --info "dist/ds-tools_${version}_amd64.deb"
+          sudo apt-get install -y "./dist/ds-tools_${version}_amd64.deb"
+          /usr/bin/ds --version
       - uses: actions/upload-artifact@v4
         with:
           name: linux-windows
           path: dist/*
+          compression-level: 0
           if-no-files-found: error
+          retention-days: 7
   macos:
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     needs: prepare
     strategy:
+      fail-fast: false
       matrix:
         include:
-          - runner: macos-15
-            arch: aarch64
-            uname: arm64
-          - runner: macos-15-intel
-            arch: x86_64
-            uname: x86_64
-    runs-on: ${{ matrix.runner }}
+          - arch: aarch64
+            target: aarch64-apple-darwin
+            macho: arm64
+          - arch: x86_64
+            target: x86_64-apple-darwin
+            macho: x86_64
+    runs-on: macos-15-intel
     env:
       RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+      TARGET: ${{ matrix.target }}
+      EXPECTED_ARCH: ${{ matrix.macho }}
       MACOSX_DEPLOYMENT_TARGET: '13.0'
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref }}
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test --locked && cargo build --release --locked
-      - name: Package macOS
+        with:
+          key: macos-${{ matrix.target }}
+      - name: Select Apple SDK
+        run: echo "SDKROOT=$(xcrun --sdk macosx --show-sdk-path)" >> "$GITHUB_ENV"
+      - name: Test Intel natively
+        if: matrix.arch == 'x86_64'
+        run: cargo test --release --locked --target "$TARGET"
+      - name: Compile ARM64 test binaries (cannot execute on Intel)
+        if: matrix.arch == 'aarch64'
+        run: cargo test --release --locked --target "$TARGET" --no-run
+      - name: Build and package macOS
         run: |
           set -euo pipefail
-          test "$(uname -m)" = "${{ matrix.uname }}"
-          target/release/seekfetch --version
+          cargo build --release --locked --target "$TARGET"
+          binary="target/$TARGET/release/ds"
+          test "$(lipo -archs "$binary")" = "$EXPECTED_ARCH"
+          if [ "$EXPECTED_ARCH" = x86_64 ]; then
+            "$binary" --version
+          else
+            echo "::notice::ARM64 cross-compiled and architecture verified; native execution is not covered."
+            codesign --force --sign - "$binary"
+            codesign --verify "$binary"
+          fi
           mkdir -p dist
-          tar -czf "dist/seekfetch-${RELEASE_TAG}-macos-${{ matrix.arch }}.tar.gz" -C target/release seekfetch
+          tar -czf "dist/ds-tools-${RELEASE_TAG}-macos-${{ matrix.arch }}.tar.gz" -C "target/$TARGET/release" ds
       - uses: actions/upload-artifact@v4
         with:
           name: macos-${{ matrix.arch }}
           path: dist/*
+          compression-level: 0
           if-no-files-found: error
+          retention-days: 7
+  windows-test:
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    needs: prepare
+    runs-on: windows-latest
+    env:
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test native Windows
+        run: cargo test --locked
   windows-smoke:
     needs: [prepare, linux-windows]
     runs-on: windows-latest
@@ -117,10 +210,10 @@ jobs:
           name: linux-windows
       - shell: pwsh
         run: |
-          & "./seekfetch-$env:RELEASE_TAG-windows-x86_64.exe" --version
+          & "./ds-tools-$env:RELEASE_TAG-windows-x86_64.exe" --version
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   manifests:
-    needs: [prepare, linux-windows, macos, windows-smoke]
+    needs: [prepare, linux-windows, macos, windows-test, windows-smoke]
     runs-on: ubuntu-22.04
     env:
       RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
@@ -134,8 +227,8 @@ jobs:
           merge-multiple: true
       - run: |
           python3 scripts/package-manifests.py "$RELEASE_TAG" "$GITHUB_REPOSITORY" dist packages
-          python3 -m json.tool packages/bucket/seekfetch.json
-          ruby -c packages/Formula/seekfetch.rb
+          python3 -m json.tool packages/bucket/ds-tools.json
+          ruby -c packages/Formula/ds-tools.rb
           (cd dist && sha256sum * > ../SHA256SUMS)
           mv SHA256SUMS dist/
       - uses: actions/upload-artifact@v4
@@ -145,8 +238,9 @@ jobs:
             packages/
             dist/SHA256SUMS
           if-no-files-found: error
+          retention-days: 7
   publish:
-    if: github.event_name != 'pull_request'
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     needs: [prepare, manifests]
     runs-on: ubuntu-22.04
     permissions:
@@ -161,7 +255,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
-          pattern: 'linux-windows'
+          name: linux-windows
           path: dist
       - uses: actions/download-artifact@v4
         with:
@@ -179,7 +273,7 @@ jobs:
           git switch --detach origin/main
           python3 - "$RELEASE_TAG" <<'PY'
           import json, pathlib, sys
-          p = pathlib.Path('bucket/seekfetch.json')
+          p = pathlib.Path('bucket/ds-tools.json')
           if p.exists():
               old = tuple(map(int, json.loads(p.read_text())['version'].split('.')))
               new = tuple(map(int, sys.argv[1][1:].split('.')))
@@ -193,10 +287,10 @@ jobs:
           fi
           gh release create "$RELEASE_TAG" dist/* --verify-tag --generate-notes
           mkdir -p Formula bucket
-          cp packages/Formula/seekfetch.rb Formula/
-          cp packages/bucket/seekfetch.json bucket/
+          cp packages/Formula/ds-tools.rb Formula/
+          cp packages/bucket/ds-tools.json bucket/
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add Formula/seekfetch.rb bucket/seekfetch.json
+          git add Formula/ds-tools.rb bucket/ds-tools.json
           git commit -m "Publish package manifests for $RELEASE_TAG"
           git push origin HEAD:main

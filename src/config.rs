@@ -66,7 +66,7 @@ impl CacheConfig {
             Some(dir) => Ok(dir.clone()),
             None => Ok(dirs::cache_dir()
                 .context("cannot locate the platform cache directory")?
-                .join("seekfetch")),
+                .join("ds-tools")),
         }
     }
 }
@@ -133,7 +133,7 @@ impl Config {
     pub fn path() -> Result<PathBuf> {
         let dir = dirs::config_dir()
             .context("cannot locate the platform config directory")?
-            .join("seekfetch");
+            .join("ds-tools");
         Ok(dir.join("config.toml"))
     }
 

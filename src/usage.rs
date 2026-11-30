@@ -13,6 +13,9 @@ use crate::config::Config;
 pub const KIND_SEARCH: &str = "search";
 pub const KIND_FETCH: &str = "fetch";
 pub const KIND_BALANCE: &str = "balance";
+pub const KIND_ASR: &str = "asr";
+pub const KIND_OCR: &str = "ocr";
+pub const KIND_TTS: &str = "tts";
 
 /// CNY per 1000 successful non-cached search/fetch calls. Failed calls and
 /// cache hits are free; balance queries are not billed.
@@ -30,7 +33,7 @@ pub struct Event {
 pub fn path() -> Result<PathBuf> {
     Ok(dirs::data_dir()
         .context("cannot locate the platform data directory")?
-        .join("seekfetch")
+        .join("ds-tools")
         .join("usage.jsonl"))
 }
 
@@ -184,6 +187,9 @@ pub struct Summary {
     pub search_calls: u64,
     pub fetch_calls: u64,
     pub balance_calls: u64,
+    pub asr_calls: u64,
+    pub ocr_calls: u64,
+    pub tts_calls: u64,
     pub failed_calls: u64,
     pub cached_hits: u64,
     pub billable_calls: u64,
@@ -198,6 +204,9 @@ impl Summary {
             KIND_SEARCH => self.search_calls += 1,
             KIND_FETCH => self.fetch_calls += 1,
             KIND_BALANCE => self.balance_calls += 1,
+            KIND_ASR => self.asr_calls += 1,
+            KIND_OCR => self.ocr_calls += 1,
+            KIND_TTS => self.tts_calls += 1,
             _ => {}
         }
         if !event.ok {
@@ -287,11 +296,14 @@ pub fn render(summary: &Summary, json: bool) -> Result<String> {
     out.push_str(&format!("search calls: {}\n", summary.search_calls));
     out.push_str(&format!("fetch calls: {}\n", summary.fetch_calls));
     out.push_str(&format!("balance calls: {}\n", summary.balance_calls));
+    out.push_str(&format!("asr calls: {}\n", summary.asr_calls));
+    out.push_str(&format!("ocr calls: {}\n", summary.ocr_calls));
+    out.push_str(&format!("tts calls: {}\n", summary.tts_calls));
     out.push_str(&format!("failed calls: {}\n", summary.failed_calls));
     out.push_str(&format!("cache hits (free): {}\n", summary.cached_hits));
     out.push_str(&format!("billable calls: {}\n", summary.billable_calls));
     out.push_str(&format!(
-        "estimated cost: ¥{:.3}\n",
+        "estimated search/fetch cost (excludes media): ¥{:.3}\n",
         summary.estimated_cost_cny
     ));
     out.push_str(&format!("log: {}\n", path()?.display()));
@@ -306,7 +318,7 @@ pub fn render_buckets(buckets: &[Bucket], json: bool) -> Result<String> {
         return Ok("no usage recorded in range\n".to_string());
     }
 
-    let mut out = String::new();
+    let mut out = String::from("Costs exclude ASR/OCR/TTS; use --json for media counts.\n");
     out.push_str(&format!(
         "{:<12} {:>7} {:>7} {:>8} {:>7} {:>7} {:>8} {:>9}\n",
         "bucket", "search", "fetch", "balance", "failed", "cache", "billable", "cost"
@@ -469,7 +481,7 @@ mod tests {
 
     fn temp_log() -> PathBuf {
         std::env::temp_dir().join(format!(
-            "seekfetch-usage-test-{}-{}.jsonl",
+            "ds-tools-usage-test-{}-{}.jsonl",
             std::process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
