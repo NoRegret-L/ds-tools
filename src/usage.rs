@@ -33,7 +33,7 @@ pub struct Event {
 pub fn path() -> Result<PathBuf> {
     Ok(dirs::data_dir()
         .context("cannot locate the platform data directory")?
-        .join("seekfetch")
+        .join("ds-tools")
         .join("usage.jsonl"))
 }
 
@@ -481,7 +481,7 @@ mod tests {
 
     fn temp_log() -> PathBuf {
         std::env::temp_dir().join(format!(
-            "seekfetch-usage-test-{}-{}.jsonl",
+            "ds-tools-usage-test-{}-{}.jsonl",
             std::process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)

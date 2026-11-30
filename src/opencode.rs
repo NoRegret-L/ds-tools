@@ -62,7 +62,7 @@ impl Client {
     pub fn new(base_url: impl Into<String>, timeout_s: u64, api_key: String) -> Result<Self> {
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(timeout_s))
-            .user_agent(concat!("seekfetch/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("ds-tools/", env!("CARGO_PKG_VERSION")))
             .build()?;
         Ok(Self {
             http,
@@ -170,7 +170,7 @@ fn map_error(status: StatusCode, detail: &str) -> (ErrorKind, String) {
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => (
             ErrorKind::Auth,
             format!(
-                "OpenCode Go rejected the API key ({status}){suffix}; store a valid key with `seekfetch opencode set-key`"
+                "OpenCode Go rejected the API key ({status}){suffix}; store a valid key with `ds opencode set-key`"
             ),
         ),
         StatusCode::PAYMENT_REQUIRED => (

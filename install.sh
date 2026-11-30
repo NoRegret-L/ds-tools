@@ -1,9 +1,9 @@
 #!/bin/sh
 set -e
 
-REPO="${SEEKFETCH_REPO:-Halo94361/seekfetch-rs}"
+REPO="${DS_TOOLS_REPO:-NoRegret-L/ds-tools}"
 PREFIX="${PREFIX:-${HOME}/.local/bin}"
-BIN="seekfetch"
+BIN="ds"
 
 os=$(uname -s)
 arch=$(uname -m)
@@ -27,7 +27,7 @@ if [ -z "${tag}" ]; then
   exit 1
 fi
 
-url="https://github.com/${REPO}/releases/download/${tag}/seekfetch-${tag}-${target}"
+url="https://github.com/${REPO}/releases/download/${tag}/ds-tools-${tag}-${target}"
 tmp="${PREFIX}/.${BIN}.$$"
 
 mkdir -p "${PREFIX}"

@@ -4,7 +4,7 @@ use clap::{Parser, Subcommand};
 use clap_complete::Shell;
 
 #[derive(Debug, Parser)]
-#[command(name = "seekfetch", version, about)]
+#[command(name = "ds", version, about)]
 pub struct Cli {
     #[command(subcommand)]
     pub command: Command,

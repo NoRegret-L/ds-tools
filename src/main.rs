@@ -7,6 +7,7 @@ mod config;
 mod credentials;
 mod mcp;
 mod media;
+mod migration;
 mod opencode;
 mod output;
 mod usage;
@@ -18,6 +19,10 @@ use cli::{Cli, Command, ConfigCommand, OpencodeCommand};
 #[tokio::main]
 async fn main() {
     let cli = Cli::parse();
+    if let Err(err) = migration::run() {
+        eprintln!("error: data migration failed: {err:#}");
+        std::process::exit(1);
+    }
     let code = match dispatch(cli.command).await {
         Ok(code) => code,
         Err(err) => {

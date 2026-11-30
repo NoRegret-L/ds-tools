@@ -28,7 +28,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: seekfetch-release-${{ (github.event_name == 'pull_request' || github.event_name == 'push' && github.ref_type == 'branch') && github.ref || 'publish' }}
+  group: ds-tools-release-${{ (github.event_name == 'pull_request' || github.event_name == 'push' && github.ref_type == 'branch') && github.ref || 'publish' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref_type == 'branch' && github.event_name == 'push' }}
 jobs:
   prepare:
@@ -53,10 +53,25 @@ jobs:
           version=$(python3 -c 'import re; print(re.search(r"(?m)^version = \"([^\"]+)\"", open("Cargo.toml").read()).group(1))')
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           if [ "$EVENT" = workflow_dispatch ] || [ "$REF_TYPE" = tag ]; then
+            test "${GITHUB_REPOSITORY#*/}" = ds-tools
             test "$REQUESTED_TAG" = "v$version"
           fi
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
+  fast-test:
+    if: github.ref_type != 'tag' && github.event_name != 'workflow_dispatch'
+    needs: prepare
+    runs-on: ubuntu-22.04
+    env:
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked
+      - name: Verify manifest generator
+        run: python3 -m py_compile scripts/package-manifests.py
   linux-windows:
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     needs: prepare
     runs-on: ubuntu-22.04
     env:
@@ -98,12 +113,12 @@ jobs:
           set -euo pipefail
           version=${RELEASE_TAG#v}
           mkdir -p dist
-          cp target/release/seekfetch "dist/seekfetch-${RELEASE_TAG}-linux-x86_64"
-          cp target/x86_64-pc-windows-gnu/release/seekfetch.exe "dist/seekfetch-${RELEASE_TAG}-windows-x86_64.exe"
-          cargo deb --no-build --output "dist/seekfetch_${version}_amd64.deb"
-          dpkg-deb --info "dist/seekfetch_${version}_amd64.deb"
-          sudo apt-get install -y "./dist/seekfetch_${version}_amd64.deb"
-          /usr/bin/seekfetch --version
+          cp target/release/ds "dist/ds-tools-${RELEASE_TAG}-linux-x86_64"
+          cp target/x86_64-pc-windows-gnu/release/ds.exe "dist/ds-tools-${RELEASE_TAG}-windows-x86_64.exe"
+          cargo deb --no-build --output "dist/ds-tools_${version}_amd64.deb"
+          dpkg-deb --info "dist/ds-tools_${version}_amd64.deb"
+          sudo apt-get install -y "./dist/ds-tools_${version}_amd64.deb"
+          /usr/bin/ds --version
       - uses: actions/upload-artifact@v4
         with:
           name: linux-windows
@@ -112,6 +127,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   macos:
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     needs: prepare
     strategy:
       fail-fast: false
@@ -151,7 +167,7 @@ jobs:
         run: |
           set -euo pipefail
           cargo build --release --locked --target "$TARGET"
-          binary="target/$TARGET/release/seekfetch"
+          binary="target/$TARGET/release/ds"
           test "$(lipo -archs "$binary")" = "$EXPECTED_ARCH"
           if [ "$EXPECTED_ARCH" = x86_64 ]; then
             "$binary" --version
@@ -161,7 +177,7 @@ jobs:
             codesign --verify "$binary"
           fi
           mkdir -p dist
-          tar -czf "dist/seekfetch-${RELEASE_TAG}-macos-${{ matrix.arch }}.tar.gz" -C "target/$TARGET/release" seekfetch
+          tar -czf "dist/ds-tools-${RELEASE_TAG}-macos-${{ matrix.arch }}.tar.gz" -C "target/$TARGET/release" ds
       - uses: actions/upload-artifact@v4
         with:
           name: macos-${{ matrix.arch }}
@@ -169,11 +185,12 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           retention-days: 7
-  windows-smoke:
-    needs: [prepare, linux-windows]
+  windows-test:
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    needs: prepare
     runs-on: windows-latest
     env:
-      RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+      CARGO_PROFILE_TEST_DEBUG: '0'
     steps:
       - uses: actions/checkout@v7
         with:
@@ -182,15 +199,21 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Test native Windows
         run: cargo test --locked
+  windows-smoke:
+    needs: [prepare, linux-windows]
+    runs-on: windows-latest
+    env:
+      RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+    steps:
       - uses: actions/download-artifact@v4
         with:
           name: linux-windows
       - shell: pwsh
         run: |
-          & "./seekfetch-$env:RELEASE_TAG-windows-x86_64.exe" --version
+          & "./ds-tools-$env:RELEASE_TAG-windows-x86_64.exe" --version
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   manifests:
-    needs: [prepare, linux-windows, macos, windows-smoke]
+    needs: [prepare, linux-windows, macos, windows-test, windows-smoke]
     runs-on: ubuntu-22.04
     env:
       RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
@@ -204,8 +227,8 @@ jobs:
           merge-multiple: true
       - run: |
           python3 scripts/package-manifests.py "$RELEASE_TAG" "$GITHUB_REPOSITORY" dist packages
-          python3 -m json.tool packages/bucket/seekfetch.json
-          ruby -c packages/Formula/seekfetch.rb
+          python3 -m json.tool packages/bucket/ds-tools.json
+          ruby -c packages/Formula/ds-tools.rb
           (cd dist && sha256sum * > ../SHA256SUMS)
           mv SHA256SUMS dist/
       - uses: actions/upload-artifact@v4
@@ -250,7 +273,7 @@ jobs:
           git switch --detach origin/main
           python3 - "$RELEASE_TAG" <<'PY'
           import json, pathlib, sys
-          p = pathlib.Path('bucket/seekfetch.json')
+          p = pathlib.Path('bucket/ds-tools.json')
           if p.exists():
               old = tuple(map(int, json.loads(p.read_text())['version'].split('.')))
               new = tuple(map(int, sys.argv[1][1:].split('.')))
@@ -264,10 +287,10 @@ jobs:
           fi
           gh release create "$RELEASE_TAG" dist/* --verify-tag --generate-notes
           mkdir -p Formula bucket
-          cp packages/Formula/seekfetch.rb Formula/
-          cp packages/bucket/seekfetch.json bucket/
+          cp packages/Formula/ds-tools.rb Formula/
+          cp packages/bucket/ds-tools.json bucket/
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add Formula/seekfetch.rb bucket/seekfetch.json
+          git add Formula/ds-tools.rb bucket/ds-tools.json
           git commit -m "Publish package manifests for $RELEASE_TAG"
           git push origin HEAD:main

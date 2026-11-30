@@ -434,7 +434,7 @@ mod tests {
 
     fn temp_cache(ttl_s: u64) -> (Cache, PathBuf) {
         let dir = std::env::temp_dir().join(format!(
-            "seekfetch-cache-test-{}-{}",
+            "ds-tools-cache-test-{}-{}",
             std::process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)

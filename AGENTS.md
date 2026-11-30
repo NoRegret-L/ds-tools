@@ -1,6 +1,6 @@
-# seekfetch-rs
+# ds-tools
 
-Unofficial MCP server and CLI for DeepSeek Search/Fetch, written in Rust. The repository and Cargo package are named `seekfetch-rs`; the binary remains `seekfetch`.
+Unofficial five-in-one DeepSeek Tools CLI written in Rust; the package is `ds-tools` and binary is `ds`.
 
 ## Build and test
 
@@ -14,12 +14,11 @@ cargo build --release --target x86_64-pc-windows-gnu
 ## Release
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
-git push github v0.1.0
+git tag v0.7.0
+git push origin v0.7.0
 ```
 
-`.github/workflows/release.yml` builds Linux and Windows GNU binaries and uploads them as plain files to the GitHub release (no archives).
+`.github/workflows/release.yml` runs fast PR CI and builds full cross-platform release packages on tags.
 
 ## Layout
 
@@ -33,6 +32,8 @@ git push github v0.1.0
 - `src/cache.rs` — local response cache (24h TTL default), keyword-inspectable entries
 - `src/usage.rs` — local usage log, time filters and cost estimate
 - `src/mcp.rs` — stdio MCP server exposing `deepseek_search` / `deepseek_fetch` / `deepseek_balance` / `opencode_usage`
+- `src/media.rs` — ASR/OCR/TTS CLI
+- `src/migration.rs` — non-destructive migration of legacy data
 - `src/output.rs` — output rendering, truncation and `--output` file writing
 
 Keep files split by functional module; do not let any single file grow unwieldy.
@@ -43,9 +44,9 @@ Keep files split by functional module; do not let any single file grow unwieldy.
 - Credentials live in the platform config directory, never in this repository.
 - `DEEPSEEK_API_KEY` overrides the stored DeepSeek credential; `OPENCODE_API_KEY` does the same for OpenCode Go.
 - Keep MCP tool output truncated by default; a search result should not dump raw API JSON into the model context.
-- All DeepSeek API calls go through `DeepSeekClient::request_json`, which enforces the process-wide `min_interval_ms` throttle; cache hits bypass it. Do not add raw HTTP paths around it.
+- All DeepSeek calls go through `DeepSeekClient::request_json` or `media_request`, with process-wide throttling. Media calls are not retried automatically.
 - Never put credentials in source, config, tests, comments, docs, examples, logs, or commit messages. Runtime secrets come from environment variables or the encrypted credential file only.
 - Never put personal information in code, docs, examples, or commit metadata: real names, personal email addresses, phone numbers, home addresses, local usernames, or absolute paths such as `/home/<user>`.
-- Use placeholders in examples: `YOUR_API_KEY`, `/path/to/seekfetch`, `<user>`.
+- Use placeholders in examples: `YOUR_API_KEY`, `/path/to/ds`, `<user>`.
 - Use a GitHub noreply address for commit authorship. Before pushing, scan the working tree and full history for secrets and personal paths.
-- `origin` is the local Gitea remote; `github` is the public GitHub remote. Push to both.
+- The distribution repository is `NoRegret-L/ds-tools`.

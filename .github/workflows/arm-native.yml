@@ -21,4 +21,4 @@ jobs:
         run: |
           cargo test --release --locked
           cargo build --release --locked
-          target/release/seekfetch --version
+          target/release/ds --version

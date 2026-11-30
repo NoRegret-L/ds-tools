@@ -1,53 +1,46 @@
-# Package installation / 包管理器安装
+# ds-tools installation / 安装
 
-The following commands work **after the first successful fork release**.
-Package and binary name: seekfetch.
+Repository and package: `ds-tools`. Installed executable: `ds`.
 
 ## Windows x64 (Scoop)
 
 ```powershell
-scoop bucket add seekfetch https://github.com/NoRegret-L/seekfetch-rs
-scoop install seekfetch/seekfetch
-scoop update seekfetch
+scoop bucket add ds-tools https://github.com/NoRegret-L/ds-tools
+scoop install ds-tools/ds-tools
+ds --version
 ```
+
+Use `scoop update ds-tools` to upgrade. The legacy seekfetch package is not automatically uninstalled.
 
 ## macOS (Apple Silicon and Intel)
 
 ```sh
-brew tap NoRegret-L/seekfetch https://github.com/NoRegret-L/seekfetch-rs
-brew install NoRegret-L/seekfetch/seekfetch
-brew upgrade NoRegret-L/seekfetch/seekfetch
+brew tap NoRegret-L/ds-tools https://github.com/NoRegret-L/ds-tools
+brew install NoRegret-L/ds-tools/ds-tools
+ds --version
 ```
 
-Binaries target macOS 13 or newer; compatibility below the CI runner OS is unverified.
-If you previously built upstream on macOS, re-enter saved API keys because the platform UUID is now used in key derivation.
+Use `brew upgrade NoRegret-L/ds-tools/ds-tools`. macOS deployment target is 13.0; older supported OS versions require runtime testing. ARM64 is cross-compiled on Intel, with a Mach-O architecture check and ad-hoc signing, not Developer ID notarization. Native Apple Silicon tests are available via the separate manual workflow.
 
-## Ubuntu 22.04+ / Debian 12+ (amd64)
+## Ubuntu / Debian (amd64)
 
-Download the DEB from the [fork release](https://github.com/NoRegret-L/seekfetch-rs/releases/latest).
+Download the DEB from [Releases](https://github.com/NoRegret-L/ds-tools/releases/latest).
 
 ```sh
-sudo apt install ./seekfetch_0.6.1_amd64.deb
-seekfetch --version
+sudo apt install ./ds-tools_0.7.0_amd64.deb
+ds --version
 ```
 
-Replace the version for later releases. Local DEBs do not provide automatic APT updates.
-Debian compatibility requires testing; the build runs on Ubuntu 22.04. Native Windows ARM and Linux ARM builds are not included.
+Built and smoke-tested on Ubuntu 22.04 in the release workflow; Debian runtime compatibility is not independently tested. Local DEBs do not provide automatic APT updates. No Windows/Linux ARM64 package yet.
 
-## Publishing
+## Data migration
 
-1. Enable Actions in the fork; check CI and packaging jobs on the PR.
-2. Merge into main. Update Cargo.toml and Cargo.lock to the same stable version for subsequent releases.
-3. Push a matching vMAJOR.MINOR.PATCH tag from main. For the first release use v0.6.1.
-4. Release builds all target architectures, runs native tests on Linux, Windows and macOS Intel, compiles ARM64 tests, generates checksums, publishes assets, and commits the Homebrew formula and Scoop manifest to main.
-5. If the release upload succeeds but the manifest commit fails, download the release assets into dist and run python3 scripts/package-manifests.py vX.Y.Z NoRegret-L/seekfetch-rs dist . ; review and commit Formula/ and bucket/. Do not overwrite a published release.
+Close the old program before running ds. Missing ds-tools config, cache and data directories are copied from the legacy seekfetch directories; existing destination directories are skipped, originals are retained, and symlinks are not copied. An explicit custom cache path is retained. The original credential KDF salt remains unchanged for compatibility. No seekfetch binary alias is distributed.
 
-No Homebrew Core or official Scoop bucket submission is included; initial tap/bucket registration is required. Existing install.sh uses upstream releases.
+## CI and release
 
-## CI performance
+PRs and main pushes run formatting and Linux tests only. Tags build the full Linux/Windows GNU, macOS Intel and macOS ARM64 release packages, test Linux and Intel natively, run the Windows release executable, generate formula and bucket manifests, and check SHA256 before publishing. ARM64 test binaries compile but do not execute in the main workflow. Windows native unit tests remain a release job. Thin LTO and default release codegen parallelism reduce compile pressure; runtime speed and binary size are not benchmarked. Existing Rust cache and verified prebuilt cargo-deb are retained.
 
-A single CI and Release workflow runs formatting first, then platform builds, tests and packaging once per PR revision or main update. New PR revisions cancel obsolete runs; tag publishing is serialized and is never cancelled by PR activity. Linux and macOS tests reuse the release profile dependencies. Windows keeps native tests and the GNU release executable smoke test. The pinned cargo-deb release binary is SHA256-verified, with a source-install fallback for incompatible runners. Generated manifest-only commits do not trigger a second full build. Publication remains tag-only (or manual dispatch with an existing tag).
+Create a stable tag matching Cargo.toml on main after fast CI passes. Release uses the renamed repository and writes Formula/ds-tools.rb and bucket/ds-tools.json to main only after uploading verified assets. Generated manifest-only changes do not trigger fast CI.
 
-## Apple Silicon verification
-
-The default workflow builds both macOS targets on available Intel runners using the official Rust Apple targets and Xcode SDK. The ARM64 test binaries are compiled but cannot execute on Intel. The executable architecture is verified with `lipo`, and the ARM64 binary receives an ad-hoc signature (not Developer ID signing or notarization). Run the separate `Apple Silicon native verification` workflow on a macos-26 ARM64 runner to execute the native tests for the selected revision. This manual check is not a dependency of the release pipeline; ARM64 native runtime compatibility is unverified until it passes. The change avoids the repeated cancellation of the macos-15 ARM64 runner, but cannot guarantee runner availability.
+No official Homebrew Core or Scoop main submission is included; register the tap/bucket first. For a failed manifest push after release upload, generate the manifests from the existing release assets with scripts/package-manifests.py; never replace a published release silently.

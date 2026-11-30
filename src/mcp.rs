@@ -108,7 +108,7 @@ fn initialize_result(params: &Value) -> Value {
         "protocolVersion": requested,
         "capabilities": {"tools": {"listChanged": false}},
         "serverInfo": {
-            "name": "seekfetch",
+            "name": "ds-tools",
             "version": env!("CARGO_PKG_VERSION"),
         },
     })
@@ -516,7 +516,7 @@ mod tests {
     fn initialize_echoes_requested_version() {
         let result = initialize_result(&json!({"protocolVersion": "2025-03-26"}));
         assert_eq!(result["protocolVersion"], "2025-03-26");
-        assert_eq!(result["serverInfo"]["name"], "seekfetch");
+        assert_eq!(result["serverInfo"]["name"], "ds-tools");
         assert!(result["capabilities"]["tools"].is_object());
     }
 

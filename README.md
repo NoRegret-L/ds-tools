@@ -1,10 +1,10 @@
-# seekfetch-rs
+# ds-tools
 
 **English** | [简体中文](README.zh-CN.md)
 
-Unofficial MCP server and CLI for the [DeepSeek Search/Fetch API](https://api-docs.deepseek.com/zh-cn/guides/search), plus an OpenCode Go quota lookup, packaged as a single Rust binary. The repository and Cargo package are named `seekfetch-rs`; the installed binary remains `seekfetch`.
+Unofficial five-in-one DeepSeek Tools CLI (ASR, OCR, Fetch, Search, TTS), with the existing Search/Fetch MCP server and OpenCode Go quota lookup. The repository and package are `ds-tools`; the installed binary is `ds`. Forked from [seekfetch-rs](https://github.com/Halo94361/seekfetch-rs).
 
-The CLI, encrypted credential storage and the MCP server are fully implemented. `seekfetch doctor` verifies configuration, credentials and live API connectivity.
+The CLI, encrypted credential storage and the MCP server are fully implemented. `ds doctor` verifies configuration, credentials and live API connectivity.
 
 ## Why
 
@@ -25,23 +25,23 @@ Known server-side extraction behavior (observed, not configurable): HTML tables 
 
 ## Install
 
-For this fork's Homebrew, Scoop and Debian/Ubuntu packages, see [package installation](PACKAGING.md). The original upstream installation options below are retained.
+For Homebrew, Scoop and Debian/Ubuntu packages, see [package installation](PACKAGING.md).
 
-Linux x86_64, installs `seekfetch` into `~/.local/bin`:
+Linux x86_64, installs `ds` into `~/.local/bin`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Halo94361/seekfetch-rs/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/NoRegret-L/ds-tools/main/install.sh | sh
 ```
 
-Set `PREFIX=/usr/local/bin` to choose another directory. Prebuilt Windows binaries and older releases are attached to [GitHub Releases](https://github.com/Halo94361/seekfetch-rs/releases):
+Set `PREFIX=/usr/local/bin` to choose another directory. Prebuilt Windows binaries and older releases are attached to [GitHub Releases](https://github.com/NoRegret-L/ds-tools/releases):
 
-- `seekfetch-vX.Y.Z-linux-x86_64` (Linux)
-- `seekfetch-vX.Y.Z-windows-x86_64.exe` (Windows)
+- `ds-tools-vX.Y.Z-linux-x86_64` (Linux)
+- `ds-tools-vX.Y.Z-windows-x86_64.exe` (Windows)
 
 Build from source instead:
 
 ```bash
-git clone https://github.com/Halo94361/seekfetch-rs && cargo install --path ./seekfetch-rs --locked
+git clone https://github.com/NoRegret-L/ds-tools && cargo install --path ./ds-tools --locked
 ```
 
 For a Windows GNU build from Linux, add `--target x86_64-pc-windows-gnu` to `cargo build --release`.
@@ -49,7 +49,7 @@ For a Windows GNU build from Linux, add `--target x86_64-pc-windows-gnu` to `car
 Shell completions are generated at runtime:
 
 ```bash
-seekfetch completions bash > ~/.local/share/bash-completion/completions/seekfetch
+ds completions bash > ~/.local/share/bash-completion/completions/ds
 # also: zsh, fish, powershell, elvish
 ```
 
@@ -61,7 +61,7 @@ Use the absolute path to the built or downloaded binary:
 {
   "mcpServers": {
     "deepseek": {
-      "command": "/path/to/seekfetch",
+      "command": "/path/to/ds",
       "args": ["mcp"],
       "deferred": true
     }
@@ -72,23 +72,23 @@ Use the absolute path to the built or downloaded binary:
 ## CLI
 
 ```bash
-seekfetch search "rust mcp server" --count 5
-seekfetch search "site:github.com rust" --json
-seekfetch search "deepseek" --min-rerank 1.5 --min-authority 3 --domain deepseek.com
-echo "rust mcp server" | seekfetch search            # query from stdin
-seekfetch fetch "https://example.com" --max-chars 20000
-seekfetch fetch url1 url2 url3                        # batch: pages joined by ---
-seekfetch fetch --input urls.txt --output pages.md    # one URL per line, # comments ok
-cat urls.txt | seekfetch fetch                        # batch from stdin
-seekfetch balance
-seekfetch opencode                                    # OpenCode Go quota windows
-seekfetch opencode --json                             # structured payload
-seekfetch usage                                       # call counts and estimated cost
-seekfetch cache list [keyword]                        # inspect cached requests
-seekfetch doctor
+ds search "rust mcp server" --count 5
+ds search "site:github.com rust" --json
+ds search "deepseek" --min-rerank 1.5 --min-authority 3 --domain deepseek.com
+echo "rust mcp server" | ds search            # query from stdin
+ds fetch "https://example.com" --max-chars 20000
+ds fetch url1 url2 url3                        # batch: pages joined by ---
+ds fetch --input urls.txt --output pages.md    # one URL per line, # comments ok
+cat urls.txt | ds fetch                        # batch from stdin
+ds balance
+ds opencode                                    # OpenCode Go quota windows
+ds opencode --json                             # structured payload
+ds usage                                       # call counts and estimated cost
+ds cache list [keyword]                        # inspect cached requests
+ds doctor
 ```
 
-`seekfetch balance` reads the account balance from `GET /user/balance`:
+`ds balance` reads the account balance from `GET /user/balance`:
 
 ```
 available: yes
@@ -102,7 +102,7 @@ Compatible gateways that do not implement the balance endpoint answer 404.
 
 ### OpenCode Go usage
 
-`seekfetch opencode` queries the public OpenCode proxy (`GET https://opencode.ai/zen/go/v1/usage`) and prints the percentage used in each quota window:
+`ds opencode` queries the public OpenCode proxy (`GET https://opencode.ai/zen/go/v1/usage`) and prints the percentage used in each quota window:
 
 ```
 rolling   7%  ok  resets 2026-10-23 10:53 UTC
@@ -115,11 +115,11 @@ The upstream route reports only these three percentages — no per-model or per-
 The OpenCode Go key uses its own encrypted file (`credentials-opencode`); `OPENCODE_API_KEY` overrides it:
 
 ```bash
-seekfetch opencode set-key
-seekfetch opencode import --dotenv ~/.env --name OPENCODE_API_KEY
-seekfetch opencode show
-seekfetch opencode path
-seekfetch opencode clear
+ds opencode set-key
+ds opencode import --dotenv ~/.env --name OPENCODE_API_KEY
+ds opencode show
+ds opencode path
+ds opencode clear
 ```
 
 ### Batch fetch
@@ -131,28 +131,28 @@ seekfetch opencode clear
 Search and fetch responses are cached locally (default 24h TTL) to save billed API calls and speed up repeats. The cache key uses a normalized query (trimmed, lowercased, whitespace collapsed), so trivially different spellings still hit. Entries store the original request, so the cache is inspectable by keyword:
 
 ```bash
-seekfetch cache stats                 # entries, size, expiry
-seekfetch cache list                  # all cached requests, newest first
-seekfetch cache list deepseek         # keyword filter (case-insensitive)
-seekfetch cache show deepseek         # dump a matching entry's payload
-seekfetch cache clear                 # delete all entries
-seekfetch cache path                  # print the cache directory
-seekfetch search "..." --no-cache     # bypass the cache for one call
-seekfetch search "..." --refresh      # force a fresh call and update the cached entry
+ds cache stats                 # entries, size, expiry
+ds cache list                  # all cached requests, newest first
+ds cache list deepseek         # keyword filter (case-insensitive)
+ds cache show deepseek         # dump a matching entry's payload
+ds cache clear                 # delete all entries
+ds cache path                  # print the cache directory
+ds search "..." --no-cache     # bypass the cache for one call
+ds search "..." --refresh      # force a fresh call and update the cached entry
 ```
 
-Default location: `~/.cache/seekfetch` (Linux), `%LOCALAPPDATA%\seekfetch` (Windows). Cache problems never fail a request — a broken entry is just a miss.
+Default location: `~/.cache/ds-tools` (Linux), `%LOCALAPPDATA%\ds-tools` (Windows). Cache problems never fail a request — a broken entry is just a miss.
 
 ### Usage statistics
 
-Every search/fetch/balance call (CLI and MCP) is appended to `~/.local/share/seekfetch/usage.jsonl` (Linux). `seekfetch usage` aggregates the log: call counts, failures, cache hits (free), billable calls and the estimated cost at ¥5 per 1000 successful calls. Balance queries and cache hits are not billed; failed calls are not billed.
+Every search/fetch/balance call (CLI and MCP) is appended to `~/.local/share/ds-tools/usage.jsonl` (Linux). `ds usage` aggregates the log: call counts, failures, cache hits (free), billable calls and the estimated cost at ¥5 per 1000 successful calls. Balance queries and cache hits are not billed; failed calls are not billed.
 
 `--since YYYY-MM-DD` / `--until YYYY-MM-DD` select a UTC date range (both ends inclusive); `--last 30d` selects a relative window (`d`, `w`, `m`, `y`; `m` = 30 days, `y` = 365 days). `--group-by day|week|month` reports per-bucket counts; weeks start on Monday. Buckets with no calls are omitted. With `--group-by`, `--json` returns an array of buckets instead of a single summary.
 
 ```bash
-seekfetch usage --last 30d
-seekfetch usage --since 2026-09-01 --until 2026-09-30 --group-by day
-seekfetch usage --last 6m --group-by month --json
+ds usage --last 30d
+ds usage --since 2026-09-01 --until 2026-09-30 --group-by day
+ds usage --last 6m --group-by month --json
 ```
 
 ### Exit codes
@@ -174,29 +174,29 @@ seekfetch usage --last 6m --group-by month --json
 
 DeepSeek uses `credentials` and OpenCode Go uses `credentials-opencode`, both encrypted files under the platform config directory:
 
-- Linux: `~/.config/seekfetch/credentials`, `~/.config/seekfetch/credentials-opencode`
-- Windows: `%APPDATA%\seekfetch\credentials`, `%APPDATA%\seekfetch\credentials-opencode`
+- Linux: `~/.config/ds-tools/credentials`, `~/.config/ds-tools/credentials-opencode`
+- Windows: `%APPDATA%\ds-tools\credentials`, `%APPDATA%\ds-tools\credentials-opencode`
 
 Three ways to configure each key:
 
 ```bash
 # Interactive: hidden input when stdin is a terminal
-seekfetch config set-key
+ds config set-key
 
 # Script / agent: read from stdin
-grep -E '^DEEPSEEK_API_KEY=' ~/.env | cut -d= -f2- | seekfetch config set-key --stdin
+grep -E '^DEEPSEEK_API_KEY=' ~/.env | cut -d= -f2- | ds config set-key --stdin
 
 # Recommended for agents: import from a dotenv file, key never enters argv
-seekfetch config import --dotenv ~/.env --name DEEPSEEK_API_KEY
+ds config import --dotenv ~/.env --name DEEPSEEK_API_KEY
 ```
 
-Replace `~/.env` with whichever dotenv file holds your key. `DEEPSEEK_API_KEY` in the environment overrides the stored credential. For OpenCode Go, substitute `seekfetch opencode set-key` / `seekfetch opencode import` and `OPENCODE_API_KEY`. Keys are never printed; `config show` reports only masked values, and API error messages are scrubbed of key material before display. `config path` prints the configuration and both credential file locations.
+Replace `~/.env` with whichever dotenv file holds your key. `DEEPSEEK_API_KEY` in the environment overrides the stored credential. For OpenCode Go, substitute `ds opencode set-key` / `ds opencode import` and `OPENCODE_API_KEY`. Keys are never printed; `config show` reports only masked values, and API error messages are scrubbed of key material before display. `config path` prints the configuration and both credential file locations.
 
 **Threat model:** the file is encrypted with a key derived from the machine id and user name, so copying it to another machine does not reveal the secret. It does not protect against a process running as the same user (or root) that deliberately decrypts it.
 
 ## Configuration
 
-`~/.config/seekfetch/config.toml` (optional; shown with defaults):
+`~/.config/ds-tools/config.toml` (optional; shown with defaults):
 
 ```toml
 base_url = "https://api.deepseek.com"
@@ -216,7 +216,7 @@ enabled = true
 
 `min_interval_ms` sets the minimum gap between API requests in the current process (default 200ms, i.e. 5 QPS). Cache hits are not throttled. Set it to 0 to disable the throttle.
 
-`seekfetch config show` prints the effective configuration with the masked key and its source.
+`ds config show` prints the effective configuration with the masked key and its source.
 
 ## Development
 
@@ -228,19 +228,18 @@ rustup target add x86_64-pc-windows-gnu
 cargo build --release --target x86_64-pc-windows-gnu
 ```
 
-CI builds both Linux and Windows GNU artifacts on GitHub Actions.
+PR CI runs Rust formatting and Linux tests. Tagged releases build Linux, Windows GNU, macOS Intel and macOS ARM64 artifacts.
 
 ## Releasing
 
 Create a tag and push it to both remotes:
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
-git push github v0.1.0
+git tag v0.7.0
+git push origin v0.7.0
 ```
 
-The `Release` workflow builds the Linux and Windows GNU binaries and attaches them to the GitHub release. Gitea mirrors the source and tag; release assets live on GitHub.
+The `CI and Release` workflow builds all release artifacts, generates checksums and publishes package manifests.
 
 ## Layout
 
@@ -266,12 +265,16 @@ Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE) at y
 ### DeepSeek media commands (v0.7.0)
 
 ```sh
-seekfetch asr speech.wav --output transcript.txt
-seekfetch asr speech.ogg --json
-seekfetch ocr document.pdf --output document.md
-seekfetch ocr image.png --purpose rich_layout_recognition --json
-seekfetch tts "Hello from DeepSeek" --voice stella --output speech.wav
-seekfetch tts --input document.md --voice tide --output document.wav
+ds asr speech.wav --output transcript.txt
+ds asr speech.ogg --json
+ds ocr document.pdf --output document.md
+ds ocr image.png --purpose rich_layout_recognition --json
+ds tts "Hello from DeepSeek" --voice stella --output speech.wav
+ds tts --input document.md --voice tide --output document.wav
 ```
 
 All five commands use the existing DeepSeek credentials and base URL. ASR accepts PCM16 WAV or Ogg Opus (8 MiB, 120 seconds); OCR accepts documents/images (100 MiB, 1000 pages). OCR preserves raw layout markers; partial pages return exit code 9. TTS uses the full-text HTTP API, WAV or raw PCM (24 kHz mono signed 16-bit), not WebSocket. New output files must not already exist. Uploaded files and synthesized audio are not cached. Media calls are counted in usage; the existing cost estimate covers only Search/Fetch. Media calls are not retried automatically because interrupted requests may still be charged. Check account usage before retrying. Official [ASR](https://api-docs.deepseek.com/guides/asr/), [OCR](https://api-docs.deepseek.com/guides/ocr/), [TTS](https://api-docs.deepseek.com/guides/tts/) documentation. New media commands are CLI-only in this version; existing MCP tools are unchanged.
+
+### Migrating from seekfetch
+
+Close legacy processes before running `ds`. On first use, missing `ds-tools` directories receive a copy of the matching legacy `seekfetch` config, cache and usage directories. Existing destination directories and original files are not overwritten or removed. Symlinks are not copied. The credential KDF is unchanged; macOS credentials predating the platform UUID change may need re-entry. The old binary is not installed as an alias. Update MCP commands to `ds` (or its absolute path). Custom cache paths remain as configured.
