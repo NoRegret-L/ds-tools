@@ -4,7 +4,7 @@ Homebrew、Scoop 和 Debian/Ubuntu 安装方式见 [PACKAGING.md](PACKAGING.md)�
 
 [English](README.md) | **简体中文**
 
-非官方 DeepSeek 五合一 CLI，整合 ASR、OCR、Fetch、Search、TTS，保留原有 Search/Fetch MCP 和 OpenCode Go 额度查询。仓库和软件包名为 `ds-tools`，二进制命令为 `ds`。基于 [seekfetch-rs](https://github.com/Halo94361/seekfetch-rs) 的 Fork。
+非官方 DeepSeek 五合一 CLI，整合 ASR、OCR、Fetch、Search、TTS，五项 API 均支持 MCP，保留 OpenCode Go 额度查询。仓库和软件包名为 `ds-tools`，二进制命令为 `ds`。基于 [seekfetch-rs](https://github.com/Halo94361/seekfetch-rs)。
 
 CLI、加密凭据存储和 MCP 服务器均已完整实现。`ds doctor` 会检查配置、凭据和 API 连通性。
 
@@ -68,6 +68,47 @@ ds completions bash > ~/.local/share/bash-completion/completions/ds
   }
 }
 ```
+
+
+### Zed SSH 工作区：密钥留在本机
+
+使用 Zed 原生 Agent，在**本地全局设置**添加 Local MCP Server，不要配置到远程项目。在本地运行 `ds config set-key`；无需在 MCP JSON 或 SSH 服务器存放密钥。
+
+创建专用的本地媒体交换目录（不要选择 Home、凭据目录或整个项目目录）。Windows 本地 PowerShell：
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME/ds-media"
+(Get-Command ds.exe).Source
+```
+
+将以下配置加入 Zed 本地全局设置，替换为实际绝对路径：
+
+```json
+{
+  "context_servers": {
+    "deepseek": {
+      "command": "C:/path/to/ds.exe",
+      "args": ["mcp"],
+      "env": {"DS_MCP_MEDIA_DIR": "C:/path/to/ds-media"}
+    }
+  }
+}
+```
+
+Search、Fetch、Balance、OpenCode Usage 不需要媒体目录。新工具：
+
+| MCP 工具 | 调用参数示例 |
+| --- | --- |
+| deepseek_asr | {"file":"speech.wav"} |
+| deepseek_ocr | {"file":"paper.pdf","output":"paper.md"} |
+| deepseek_tts | {"text":"你好","output":"speech.wav"} |
+
+文件名指向 MCP 所在机器的本地交换目录，不是 SSH 工作区路径。远程文件需要先在本地用 `scp user@host:/remote/paper.pdf "$HOME/ds-media/"` 下载；生成文件可通过 `scp "$HOME/ds-media/paper.md" user@host:/remote/` 上传。请替换服务器与路径。MCP 不自动传输文件或执行远程命令。
+
+OCR 返回文本预览（默认 20,000 字符）、页数、API 截断标记和预览截断标记，可选保存全部返回文本；API 已截断的页无法补全。TTS 保存本地音频并返回文件信息，不直接内嵌音频。拒绝覆盖已有文件。媒体 API 可能扣费，不自动重试或缓存。
+
+只向专用目录放入明确允许上传 DeepSeek 的文件；不接受任意路径、子目录、符号链接输入或覆盖已有文件。不要让不可信本地进程写入该目录。工具批准依赖客户端，这不是 OS 沙箱。实际 Zed SSH 会话需确认 MCP 在本机启动；外部 Agent 和远程终端可能使用不同的 MCP 配置。
+
 
 ## CLI
 
@@ -255,6 +296,7 @@ src/
   cache.rs        带关键词检查的本地响应缓存
   usage.rs        本地用量日志和费用估算
   mcp.rs          stdio MCP 服务器
+  mcp_media.rs    显式授权的本地媒体工具
   output.rs       输出渲染、截断和文件写入
 ```
 
@@ -273,7 +315,7 @@ ds tts "你好，DeepSeek" --voice stella --output speech.wav
 ds tts --input document.md --voice tide --output document.wav
 ```
 
-沿用原有 DeepSeek API Key 和 base_url。ASR 支持 PCM16 WAV/Ogg Opus（8 MiB、120 秒）；OCR 支持文档和图片（100 MiB、1000 页），保留布局标记，部分页面截断时返回退出码 9。TTS 支持全文 HTTP 调用与 WAV/PCM 输出，不包括 WebSocket。新命令拒绝覆盖已有输出文件，不缓存上传文件或合成音频，不自动重试可能已扣费的请求。usage 记录媒体调用次数，旧费用估算仅包含 Search/Fetch。新增功能暂限 CLI，MCP 接口不变。官方文档：[ASR](https://api-docs.deepseek.com/zh-cn/guides/asr/)、[OCR](https://api-docs.deepseek.com/zh-cn/guides/ocr/)、[TTS](https://api-docs.deepseek.com/zh-cn/guides/tts/)。
+沿用原有 DeepSeek API Key 和 base_url。ASR 支持 PCM16 WAV/Ogg Opus（8 MiB、120 秒）；OCR 支持文档和图片（100 MiB、1000 页），保留布局标记，部分页面截断时返回退出码 9。TTS 支持全文 HTTP 调用与 WAV/PCM 输出，不包括 WebSocket。新命令拒绝覆盖已有输出文件，不缓存上传文件或合成音频，不自动重试可能已扣费的请求。usage 记录媒体调用次数，旧费用估算仅包含 Search/Fetch。五项 API 均提供 CLI 与 MCP 接口。官方文档：[ASR](https://api-docs.deepseek.com/zh-cn/guides/asr/)、[OCR](https://api-docs.deepseek.com/zh-cn/guides/ocr/)、[TTS](https://api-docs.deepseek.com/zh-cn/guides/tts/)。
 
 ### 从 seekfetch 迁移
 

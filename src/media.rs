@@ -35,7 +35,7 @@ fn file_part(path: &Path, limit: u64) -> Result<Part> {
     Ok(Part::bytes(data).file_name(name))
 }
 
-fn check_output(path: Option<&Path>) -> Result<()> {
+pub(crate) fn check_output(path: Option<&Path>) -> Result<()> {
     if let Some(path) = path {
         if path.try_exists()? {
             bail!("output file already exists: {}", path.display());
@@ -49,7 +49,7 @@ fn check_output(path: Option<&Path>) -> Result<()> {
     Ok(())
 }
 
-fn write_new(path: &Path, data: &[u8]) -> Result<()> {
+pub(crate) fn write_new(path: &Path, data: &[u8]) -> Result<()> {
     let mut file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -88,7 +88,7 @@ async fn receive_json(response: reqwest::Response) -> Result<Value> {
     })
 }
 
-fn asr_text(value: &Value) -> Result<&str> {
+pub(crate) fn asr_text(value: &Value) -> Result<&str> {
     let text = value["text"]
         .as_str()
         .ok_or_else(|| invalid_response("ASR response missing text"))?;
@@ -98,7 +98,7 @@ fn asr_text(value: &Value) -> Result<&str> {
     Ok(text)
 }
 
-fn ocr_text(value: &Value) -> Result<(String, bool)> {
+pub(crate) fn ocr_text(value: &Value) -> Result<(String, bool)> {
     let pages = value["pages"]
         .as_array()
         .ok_or_else(|| invalid_response("OCR response missing pages"))?;
@@ -122,9 +122,8 @@ fn ocr_text(value: &Value) -> Result<(String, bool)> {
     Ok((text.join("\n\n---\n\n"), incomplete))
 }
 
-pub async fn asr(file: PathBuf, json: bool, output: Option<PathBuf>) -> Result<i32> {
-    check_output(output.as_deref())?;
-    let form = Form::new().part("file", file_part(&file, ASR_MAX_BYTES)?);
+pub(crate) async fn asr_result(file: &Path) -> Result<Value> {
+    let form = Form::new().part("file", file_part(file, ASR_MAX_BYTES)?);
     let client = DeepSeekClient::from_config()?;
     let result = async {
         let response = client
@@ -136,7 +135,12 @@ pub async fn asr(file: PathBuf, json: bool, output: Option<PathBuf>) -> Result<i
     }
     .await;
     usage::record(client.config(), usage::KIND_ASR, result.is_ok(), false);
-    let value = result?;
+    result
+}
+
+pub async fn asr(file: PathBuf, json: bool, output: Option<PathBuf>) -> Result<i32> {
+    check_output(output.as_deref())?;
+    let value = asr_result(&file).await?;
     let text = if json {
         serde_json::to_string_pretty(&value)?
     } else {
@@ -146,16 +150,13 @@ pub async fn asr(file: PathBuf, json: bool, output: Option<PathBuf>) -> Result<i
     Ok(0)
 }
 
-pub async fn ocr(
-    file: PathBuf,
-    purpose: String,
-    json: bool,
-    output: Option<PathBuf>,
-) -> Result<i32> {
-    check_output(output.as_deref())?;
+pub(crate) async fn ocr_result(file: &Path, purpose: &str) -> Result<Value> {
+    if !matches!(purpose, "text_recognition" | "rich_layout_recognition") {
+        bail!("invalid OCR purpose");
+    }
     let form = Form::new()
-        .part("file", file_part(&file, OCR_MAX_BYTES)?)
-        .text("purpose", purpose);
+        .part("file", file_part(file, OCR_MAX_BYTES)?)
+        .text("purpose", purpose.to_owned());
     let client = DeepSeekClient::from_config()?;
     let result = async {
         let response = client
@@ -167,7 +168,17 @@ pub async fn ocr(
     }
     .await;
     usage::record(client.config(), usage::KIND_OCR, result.is_ok(), false);
-    let value = result?;
+    result
+}
+
+pub async fn ocr(
+    file: PathBuf,
+    purpose: String,
+    json: bool,
+    output: Option<PathBuf>,
+) -> Result<i32> {
+    check_output(output.as_deref())?;
+    let value = ocr_result(&file, &purpose).await?;
     let (text, incomplete) = ocr_text(&value)?;
     let text = if json {
         serde_json::to_string_pretty(&value)?
@@ -207,16 +218,18 @@ fn read_tts_text(text: Option<String>, input: Option<PathBuf>) -> Result<String>
     Ok(text)
 }
 
-pub async fn tts(
-    text: Option<String>,
-    input: Option<PathBuf>,
-    voice: String,
-    format: String,
+pub(crate) async fn tts_audio(
+    text: &str,
+    voice: &str,
+    format: &str,
     keep_markdown: bool,
-    output: PathBuf,
-) -> Result<i32> {
-    check_output(Some(&output))?;
-    let text = read_tts_text(text, input)?;
+) -> Result<impl AsRef<[u8]>> {
+    if text.trim().is_empty() {
+        bail!("TTS text cannot be empty");
+    }
+    if !matches!(voice, "stella" | "tide") || !matches!(format, "wav" | "pcm") {
+        bail!("invalid TTS voice or format");
+    }
     let body = serde_json::json!({
         "text": text,
         "voice_id": voice,
@@ -260,8 +273,21 @@ pub async fn tts(
     }
     .await;
     usage::record(client.config(), usage::KIND_TTS, result.is_ok(), false);
-    let bytes = result?;
-    write_new(&output, &bytes)?;
+    result
+}
+
+pub async fn tts(
+    text: Option<String>,
+    input: Option<PathBuf>,
+    voice: String,
+    format: String,
+    keep_markdown: bool,
+    output: PathBuf,
+) -> Result<i32> {
+    check_output(Some(&output))?;
+    let text = read_tts_text(text, input)?;
+    let bytes = tts_audio(&text, &voice, &format, keep_markdown).await?;
+    write_new(&output, bytes.as_ref())?;
     Ok(0)
 }
 

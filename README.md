@@ -2,7 +2,7 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-Unofficial five-in-one DeepSeek Tools CLI (ASR, OCR, Fetch, Search, TTS), with the existing Search/Fetch MCP server and OpenCode Go quota lookup. The repository and package are `ds-tools`; the installed binary is `ds`. Forked from [seekfetch-rs](https://github.com/Halo94361/seekfetch-rs).
+Unofficial five-in-one DeepSeek Tools CLI (ASR, OCR, Fetch, Search, TTS), with all five APIs exposed via MCP and OpenCode Go quota lookup. The repository and package are `ds-tools`; the installed binary is `ds`. Based on [seekfetch-rs](https://github.com/Halo94361/seekfetch-rs).
 
 The CLI, encrypted credential storage and the MCP server are fully implemented. `ds doctor` verifies configuration, credentials and live API connectivity.
 
@@ -68,6 +68,47 @@ Use the absolute path to the built or downloaded binary:
   }
 }
 ```
+
+
+### Zed with an SSH workspace (local credentials)
+
+Use Zed's native Agent and add a local MCP server in the **local global settings**, not a remote project setting. Run `ds config set-key` on the local computer. Do not put the DeepSeek key in MCP JSON or on the SSH host.
+
+Create an empty, dedicated local directory for media exchange (do not use your home, credentials, or project directory). Example local Windows PowerShell:
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME/ds-media"
+(Get-Command ds.exe).Source
+```
+
+Use the actual executable and directory paths in Zed's global settings:
+
+```json
+{
+  "context_servers": {
+    "deepseek": {
+      "command": "C:/path/to/ds.exe",
+      "args": ["mcp"],
+      "env": {"DS_MCP_MEDIA_DIR": "C:/path/to/ds-media"}
+    }
+  }
+}
+```
+
+Search, Fetch, Balance and OpenCode Usage do not need the media directory. The new tools require it:
+
+| MCP tool | Example arguments |
+| --- | --- |
+| deepseek_asr | {"file":"speech.wav"} |
+| deepseek_ocr | {"file":"paper.pdf","output":"paper.md"} |
+| deepseek_tts | {"text":"Hello","output":"speech.wav"} |
+
+The file names refer to the MCP host's local staging directory, not the SSH workspace. Before processing a remote file, explicitly download it using the local SSH client, for example `scp user@host:/remote/paper.pdf "$HOME/ds-media/"`. To copy a generated file back, use `scp "$HOME/ds-media/paper.md" user@host:/remote/`. Use your own host and path. No remote shell execution or automatic file transfer is performed by MCP.
+
+OCR returns a bounded text preview (default 20,000 characters), page count, upstream incomplete flag, preview truncated flag and optional local output path. Saving OCR text preserves all returned pages, but cannot restore pages truncated by the API. TTS saves audio locally and returns file information, not inline audio. A new output file is required; existing files are not overwritten. ASR/OCR uploads and TTS calls are paid and not automatically retried or cached.
+
+The dedicated directory is an explicit trust boundary: stage only files you intend to upload to DeepSeek. Paths, nested directories, symlink inputs and existing output paths are rejected. Do not give untrusted local processes write access to the directory. Tool approval remains the client's responsibility; the server is not an OS sandbox. Verify the local MCP process actually starts in your Zed SSH session; external agents and remote terminal threads may use different MCP configuration.
+
 
 ## CLI
 
@@ -255,6 +296,7 @@ src/
   cache.rs        local response cache with keyword inspection
   usage.rs        local usage log and cost estimate
   mcp.rs          stdio MCP server
+  mcp_media.rs    opt-in local media tools
   output.rs       output rendering, truncation and file writing
 ```
 
@@ -273,7 +315,7 @@ ds tts "Hello from DeepSeek" --voice stella --output speech.wav
 ds tts --input document.md --voice tide --output document.wav
 ```
 
-All five commands use the existing DeepSeek credentials and base URL. ASR accepts PCM16 WAV or Ogg Opus (8 MiB, 120 seconds); OCR accepts documents/images (100 MiB, 1000 pages). OCR preserves raw layout markers; partial pages return exit code 9. TTS uses the full-text HTTP API, WAV or raw PCM (24 kHz mono signed 16-bit), not WebSocket. New output files must not already exist. Uploaded files and synthesized audio are not cached. Media calls are counted in usage; the existing cost estimate covers only Search/Fetch. Media calls are not retried automatically because interrupted requests may still be charged. Check account usage before retrying. Official [ASR](https://api-docs.deepseek.com/guides/asr/), [OCR](https://api-docs.deepseek.com/guides/ocr/), [TTS](https://api-docs.deepseek.com/guides/tts/) documentation. New media commands are CLI-only in this version; existing MCP tools are unchanged.
+All five commands use the existing DeepSeek credentials and base URL. ASR accepts PCM16 WAV or Ogg Opus (8 MiB, 120 seconds); OCR accepts documents/images (100 MiB, 1000 pages). OCR preserves raw layout markers; partial pages return exit code 9. TTS uses the full-text HTTP API, WAV or raw PCM (24 kHz mono signed 16-bit), not WebSocket. New output files must not already exist. Uploaded files and synthesized audio are not cached. Media calls are counted in usage; the existing cost estimate covers only Search/Fetch. Media calls are not retried automatically because interrupted requests may still be charged. Check account usage before retrying. Official [ASR](https://api-docs.deepseek.com/guides/asr/), [OCR](https://api-docs.deepseek.com/guides/ocr/), [TTS](https://api-docs.deepseek.com/guides/tts/) documentation. All five APIs are available as CLI commands and MCP tools.
 
 ### Migrating from seekfetch
 

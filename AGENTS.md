@@ -31,7 +31,8 @@ git push origin v0.7.0
 - `src/opencode.rs` — OpenCode Go quota client (`GET /zen/go/v1/usage`, rolling/weekly/monthly percentages)
 - `src/cache.rs` — local response cache (24h TTL default), keyword-inspectable entries
 - `src/usage.rs` — local usage log, time filters and cost estimate
-- `src/mcp.rs` — stdio MCP server exposing `deepseek_search` / `deepseek_fetch` / `deepseek_balance` / `opencode_usage`
+- `src/mcp.rs` — stdio MCP server exposing Search, Fetch, Balance, OpenCode Usage, ASR, OCR and TTS
+- `src/mcp_media.rs` — opt-in local staged media access; never execute remote commands or accept arbitrary paths
 - `src/media.rs` — ASR/OCR/TTS CLI
 - `src/migration.rs` — non-destructive migration of legacy data
 - `src/output.rs` — output rendering, truncation and `--output` file writing

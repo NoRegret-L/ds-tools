@@ -107,6 +107,7 @@ fn initialize_result(params: &Value) -> Value {
     json!({
         "protocolVersion": requested,
         "capabilities": {"tools": {"listChanged": false}},
+        "instructions": "Media tools run on the MCP server's machine. ASR/OCR/TTS require an explicitly configured local DS_MCP_MEDIA_DIR. Use staged filenames, never SSH paths. Media calls may incur charges; do not retry automatically.",
         "serverInfo": {
             "name": "ds-tools",
             "version": env!("CARGO_PKG_VERSION"),
@@ -115,7 +116,7 @@ fn initialize_result(params: &Value) -> Value {
 }
 
 fn tool_definitions(config: &Config) -> Value {
-    json!([
+    let mut tools = json!([
         {
             "name": "deepseek_search",
             "description": "Search the web through the DeepSeek Search API. Each result has title, url, summary, optional content, rerank_score (>= 1.5 is high quality) and authority (>= 3 is highly authoritative, -1 unknown).",
@@ -219,7 +220,12 @@ fn tool_definitions(config: &Config) -> Value {
                 "properties": {},
             },
         },
-    ])
+    ]);
+    tools
+        .as_array_mut()
+        .expect("tool definitions are an array")
+        .extend(crate::mcp_media::definitions());
+    tools
 }
 
 async fn call_tool(params: Value, config: &Config) -> Result<Value, McpError> {
@@ -323,6 +329,12 @@ async fn call_tool(params: Value, config: &Config) -> Result<Value, McpError> {
             Ok(output) => Ok(tool_success(output)),
             Err(err) => Ok(tool_error_result(err)),
         },
+        "deepseek_asr" | "deepseek_ocr" | "deepseek_tts" => {
+            match crate::mcp_media::call(name, &arguments).await {
+                Ok(output) => Ok(tool_success(output)),
+                Err(err) => Ok(tool_error_result(err)),
+            }
+        }
         _ => Err(McpError::invalid_params(format!("unknown tool: {name}"))),
     }
 }
@@ -543,7 +555,10 @@ mod tests {
                 "deepseek_search",
                 "deepseek_fetch",
                 "deepseek_balance",
-                "opencode_usage"
+                "opencode_usage",
+                "deepseek_asr",
+                "deepseek_ocr",
+                "deepseek_tts"
             ]
         );
     }
