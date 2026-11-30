@@ -117,30 +117,51 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-15
-            arch: aarch64
-            uname: arm64
-          - runner: macos-15-intel
-            arch: x86_64
-            uname: x86_64
-    runs-on: ${{ matrix.runner }}
+          - arch: aarch64
+            target: aarch64-apple-darwin
+            macho: arm64
+          - arch: x86_64
+            target: x86_64-apple-darwin
+            macho: x86_64
+    runs-on: macos-15-intel
     env:
       RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+      TARGET: ${{ matrix.target }}
+      EXPECTED_ARCH: ${{ matrix.macho }}
       MACOSX_DEPLOYMENT_TARGET: '13.0'
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref }}
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test --release --locked && cargo build --release --locked
-      - name: Package macOS
+        with:
+          key: macos-${{ matrix.target }}
+      - name: Select Apple SDK
+        run: echo "SDKROOT=$(xcrun --sdk macosx --show-sdk-path)" >> "$GITHUB_ENV"
+      - name: Test Intel natively
+        if: matrix.arch == 'x86_64'
+        run: cargo test --release --locked --target "$TARGET"
+      - name: Compile ARM64 test binaries (cannot execute on Intel)
+        if: matrix.arch == 'aarch64'
+        run: cargo test --release --locked --target "$TARGET" --no-run
+      - name: Build and package macOS
         run: |
           set -euo pipefail
-          test "$(uname -m)" = "${{ matrix.uname }}"
-          target/release/seekfetch --version
+          cargo build --release --locked --target "$TARGET"
+          binary="target/$TARGET/release/seekfetch"
+          test "$(lipo -archs "$binary")" = "$EXPECTED_ARCH"
+          if [ "$EXPECTED_ARCH" = x86_64 ]; then
+            "$binary" --version
+          else
+            echo "::notice::ARM64 cross-compiled and architecture verified; native execution is not covered."
+            codesign --force --sign - "$binary"
+            codesign --verify "$binary"
+          fi
           mkdir -p dist
-          tar -czf "dist/seekfetch-${RELEASE_TAG}-macos-${{ matrix.arch }}.tar.gz" -C target/release seekfetch
+          tar -czf "dist/seekfetch-${RELEASE_TAG}-macos-${{ matrix.arch }}.tar.gz" -C "target/$TARGET/release" seekfetch
       - uses: actions/upload-artifact@v4
         with:
           name: macos-${{ matrix.arch }}

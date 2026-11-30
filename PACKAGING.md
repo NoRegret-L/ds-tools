@@ -39,7 +39,7 @@ Debian compatibility requires testing; the build runs on Ubuntu 22.04. Native Wi
 1. Enable Actions in the fork; check CI and packaging jobs on the PR.
 2. Merge into main. Update Cargo.toml and Cargo.lock to the same stable version for subsequent releases.
 3. Push a matching vMAJOR.MINOR.PATCH tag from main. For the first release use v0.6.1.
-4. Release builds and tests all platforms, generates checksums, publishes assets, and commits the Homebrew formula and Scoop manifest to main.
+4. Release builds all target architectures, runs native tests on Linux, Windows and macOS Intel, compiles ARM64 tests, generates checksums, publishes assets, and commits the Homebrew formula and Scoop manifest to main.
 5. If the release upload succeeds but the manifest commit fails, download the release assets into dist and run python3 scripts/package-manifests.py vX.Y.Z NoRegret-L/seekfetch-rs dist . ; review and commit Formula/ and bucket/. Do not overwrite a published release.
 
 No Homebrew Core or official Scoop bucket submission is included; initial tap/bucket registration is required. Existing install.sh uses upstream releases.
@@ -47,3 +47,7 @@ No Homebrew Core or official Scoop bucket submission is included; initial tap/bu
 ## CI performance
 
 A single CI and Release workflow runs formatting first, then platform builds, tests and packaging once per PR revision or main update. New PR revisions cancel obsolete runs; tag publishing is serialized and is never cancelled by PR activity. Linux and macOS tests reuse the release profile dependencies. Windows keeps native tests and the GNU release executable smoke test. The pinned cargo-deb release binary is SHA256-verified, with a source-install fallback for incompatible runners. Generated manifest-only commits do not trigger a second full build. Publication remains tag-only (or manual dispatch with an existing tag).
+
+## Apple Silicon verification
+
+The default workflow builds both macOS targets on available Intel runners using the official Rust Apple targets and Xcode SDK. The ARM64 test binaries are compiled but cannot execute on Intel. The executable architecture is verified with `lipo`, and the ARM64 binary receives an ad-hoc signature (not Developer ID signing or notarization). Run the separate `Apple Silicon native verification` workflow on a macos-26 ARM64 runner to execute the native tests for the selected revision. This manual check is not a dependency of the release pipeline; ARM64 native runtime compatibility is unverified until it passes. The change avoids the repeated cancellation of the macos-15 ARM64 runner, but cannot guarantee runner availability.

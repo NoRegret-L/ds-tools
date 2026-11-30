@@ -1,0 +1,24 @@
+name: Apple Silicon native verification
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: arm-native-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: macos-26
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '13.0'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Verify host architecture
+        run: test "$(uname -m)" = arm64
+      - name: Test and run natively
+        run: |
+          cargo test --release --locked
+          cargo build --release --locked
+          target/release/seekfetch --version
