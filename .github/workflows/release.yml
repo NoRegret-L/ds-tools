@@ -71,8 +71,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true
-      - name: Format integration for test build
-        run: cargo fmt --all
+      - name: Check committed formatting
+        run: cargo fmt --check
       - run: cargo test --release --locked
       - run: cargo build --release --locked
       - name: Verify CLI smoke tests
@@ -91,8 +91,6 @@ jobs:
           path: target/release/ds.exe
           if-no-files-found: error
           retention-days: 14
-      - name: Check committed formatting
-        run: git diff --exit-code -- src
   linux-windows:
     if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     needs: prepare

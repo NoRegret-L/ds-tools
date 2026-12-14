@@ -297,7 +297,10 @@ pub fn render(summary: &Summary, json: bool) -> Result<String> {
         _ => out.push_str("no usage recorded\n"),
     }
     out.push_str(&format!("search calls: {}\n", summary.search_calls));
-    out.push_str(&format!("OpenAI search calls: {}\n", summary.openai_search_calls));
+    out.push_str(&format!(
+        "OpenAI search calls: {}\n",
+        summary.openai_search_calls
+    ));
     out.push_str(&format!("fetch calls: {}\n", summary.fetch_calls));
     out.push_str(&format!("balance calls: {}\n", summary.balance_calls));
     out.push_str(&format!("asr calls: {}\n", summary.asr_calls));
@@ -322,7 +325,8 @@ pub fn render_buckets(buckets: &[Bucket], json: bool) -> Result<String> {
         return Ok("no usage recorded in range\n".to_string());
     }
 
-    let mut out = String::from("Costs exclude OpenAI and ASR/OCR/TTS; use --json for separate counts.\n");
+    let mut out =
+        String::from("Costs exclude OpenAI and ASR/OCR/TTS; use --json for separate counts.\n");
     out.push_str(&format!(
         "{:<12} {:>7} {:>7} {:>8} {:>7} {:>7} {:>8} {:>9}\n",
         "bucket", "search", "fetch", "balance", "failed", "cache", "billable", "cost"

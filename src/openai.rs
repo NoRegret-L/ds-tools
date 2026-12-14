@@ -63,7 +63,10 @@ fn command_blocking(command: OpenaiCommand) -> Result<i32> {
                 client.sign_in_again(account(&client)?.id())?
             };
             if sign_in.open_browser().is_err() {
-                eprintln!("Open this local sign-in link in your browser: {}", sign_in.start_link());
+                eprintln!(
+                    "Open this local sign-in link in your browser: {}",
+                    sign_in.start_link()
+                );
             }
             let signed_in = sign_in.finish(Duration::from_secs(300))?.into_account();
             signed_in.check_plan_use()?;
@@ -71,11 +74,15 @@ fn command_blocking(command: OpenaiCommand) -> Result<i32> {
         }
         OpenaiCommand::Status => {
             for account in client.accounts()? {
-                println!("{}\t{}", account.id(), if account.check_plan_use().is_ok() {
-                    "plan authorized"
-                } else {
-                    "plan not authorized"
-                });
+                println!(
+                    "{}\t{}",
+                    account.id(),
+                    if account.check_plan_use().is_ok() {
+                        "plan authorized"
+                    } else {
+                        "plan not authorized"
+                    }
+                );
             }
         }
         OpenaiCommand::Models => {
@@ -104,14 +111,21 @@ pub fn search(
     let client = client()?;
     let account = account(&client)?;
     account.check_plan_use()?;
-    cache::openai_search(cache, &account.id().to_string(), &model, query, mode, || {
-        let request = ResponseRequest::from_json(&request_body(&model, query).to_string())?;
-        let mut stream = StreamOutput::default();
-        for event in client.stream_response(account.id(), &request)? {
-            stream.observe(serde_json::from_str(event?.json())?)?;
-        }
-        stream.finish()
-    })
+    cache::openai_search(
+        cache,
+        &account.id().to_string(),
+        &model,
+        query,
+        mode,
+        || {
+            let request = ResponseRequest::from_json(&request_body(&model, query).to_string())?;
+            let mut stream = StreamOutput::default();
+            for event in client.stream_response(account.id(), &request)? {
+                stream.observe(serde_json::from_str(event?.json())?)?;
+            }
+            stream.finish()
+        },
+    )
 }
 
 fn request_body(model: &str, query: &str) -> Value {
@@ -165,9 +179,9 @@ impl StreamOutput {
         let terminal_empty = output.is_empty();
         for item in self.done.into_values() {
             let id = item["id"].as_str();
-            if let Some(existing) = id.and_then(|id| {
-                output.iter_mut().find(|x| x["id"].as_str() == Some(id))
-            }) {
+            if let Some(existing) =
+                id.and_then(|id| output.iter_mut().find(|x| x["id"].as_str() == Some(id)))
+            {
                 fill_missing(existing, &item);
             } else if id.is_some() || terminal_empty {
                 output.push(item);
@@ -280,10 +294,17 @@ mod tests {
         let mut stream = StreamOutput::default();
         let hit = json!({"type":"text_result","title":"Example","url":"https://example.com",
             "snippet":"\u{e200}cite\u{e202}ref\u{e201} [wordlim: 200] text"});
-        stream.observe(done(0, search_item(json!([hit, hit])))).unwrap();
-        stream.observe(done(1, json!({"id":"open","type":"web_search_call",
+        stream
+            .observe(done(0, search_item(json!([hit, hit]))))
+            .unwrap();
+        stream
+            .observe(done(
+                1,
+                json!({"id":"open","type":"web_search_call",
             "status":"completed","action":{"type":"open_page"},"results":[
-                {"type":"text_result","url":"https://example.org"}]}))).unwrap();
+                {"type":"text_result","url":"https://example.org"}]}),
+            ))
+            .unwrap();
         stream.observe(terminal(json!([]))).unwrap();
         let results = stream.finish().unwrap();
         assert_eq!(results.len(), 1);
@@ -295,19 +316,29 @@ mod tests {
     #[test]
     fn terminal_and_stream_merge_without_duplicates() {
         let mut stream = StreamOutput::default();
-        stream.observe(done(0, search_item(json!([
-            {"type":"text_result","url":"https://example.com"}
-        ])))).unwrap();
-        stream.observe(terminal(json!([{"id":"ws_test","type":"web_search_call",
-            "status":"completed","action":{"type":"search"}}]))).unwrap();
+        stream
+            .observe(done(
+                0,
+                search_item(json!([
+                    {"type":"text_result","url":"https://example.com"}
+                ])),
+            ))
+            .unwrap();
+        stream
+            .observe(terminal(json!([{"id":"ws_test","type":"web_search_call",
+            "status":"completed","action":{"type":"search"}}])))
+            .unwrap();
         assert_eq!(stream.finish().unwrap().len(), 1);
     }
 
     #[test]
     fn absent_raw_results_and_incomplete_stream_are_errors() {
-        let item = json!({"type":"web_search_call","status":"completed","action":{"type":"search"}});
+        let item =
+            json!({"type":"web_search_call","status":"completed","action":{"type":"search"}});
         assert!(search_results(&[item]).is_err());
-        assert!(search_results(&[search_item(json!([]))]).unwrap().is_empty());
+        assert!(search_results(&[search_item(json!([]))])
+            .unwrap()
+            .is_empty());
         assert!(StreamOutput::default().finish().is_err());
     }
 

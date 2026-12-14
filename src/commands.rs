@@ -57,7 +57,10 @@ pub async fn search(
         eprintln!("filtered out {} result(s)", outcome.filtered);
     }
     let text = if provider == crate::search::Provider::Openai && json {
-        format!("{}\n", serde_json::to_string_pretty(&output::search_value(&outcome.results, max_chars))?)
+        format!(
+            "{}\n",
+            serde_json::to_string_pretty(&output::search_value(&outcome.results, max_chars))?
+        )
     } else {
         output::render_search(&outcome.results, max_chars, json)?
     };
