@@ -199,7 +199,7 @@ mod tests {
     fn actual_text_results_and_citations_stay_separate() {
         let r = report(&completed(json!([
             {"type":"web_search_call", "status":"completed", "action":{"type":"search"}, "results":[{"type":"text_result", "url":"https://example.com"}, {"type":"image_result"}]},
-            {"type":"message", "content":[{"type":"output_text", "text":"Answer", "annotations":[{"type":"url_citation", "url":"https://example.com", "start_index":0, "end_index":6}]}]
+            {"type":"message", "content":[{"type":"output_text", "text":"Answer", "annotations":[{"type":"url_citation", "url":"https://example.com", "start_index":0, "end_index":6}]}]}
         ]))).unwrap();
         assert_eq!(r["raw_text_hits"], 1);
         assert_eq!(r["citation_count"], 1);

@@ -2,7 +2,7 @@
 
 Experimental standalone Rust program; not part of the ds release. No Codex CLI or DSH required. Uses the independent siwc 0.1.0 crate and OS keychain. Its dependency has not yet been reviewed for production use.
 
-GitHub Actions builds platform binaries and runs five offline tests; no live authorization, search, account credentials or quota use in CI. Download the platform artifact from a successful [SIWC probe run](https://github.com/NoRegret-L/ds-tools/actions/workflows/siwc-probe.yml) and extract it. Run locally with a browser and functioning OS keychain (Linux requires Secret Service). On Unix set the executable bit after extraction.
+GitHub Actions currently builds only the Windows x86_64 binary and runs five offline tests; no live authorization, search, account credentials or quota use in CI. Download the Windows artifact from a successful [SIWC probe run](https://github.com/NoRegret-L/ds-tools/actions/workflows/siwc-probe.yml) and extract it. Run locally with a browser and functioning OS keychain (Linux requires Secret Service). On Unix set the executable bit after extraction.
 
 ```sh
 ./ds-siwc-probe login
@@ -15,6 +15,6 @@ On Windows PowerShell use .\ds-siwc-probe.exe instead. Substitute the account an
 
 Exit 0 means a completed native search action was observed. Exit 3 means a completed response without a successful search; 1 means other failure, 2 usage error. The JSON separates raw results, sources, citations and model answer. An empty result array and missing raw results are distinct.
 
-CI generates one lockfile shared by platform jobs; it is uploaded separately for review before any production integration. No changes to the ds package, CLI, MCP or release contract. This experiment is not a production backend.
+CI generates a lockfile in the Windows job; it is uploaded separately for review before any production integration. No changes to the ds package, CLI, MCP or release contract. This experiment is not a production backend.
 
 References: https://developers.openai.com/siwc/token-sharing-open-source and https://docs.rs/siwc/0.1.0/siwc/
