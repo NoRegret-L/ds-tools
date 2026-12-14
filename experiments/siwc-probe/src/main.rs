@@ -173,6 +173,17 @@ fn run() -> Result<i32> {
     Ok(0)
 }
 
+fn recognized_policy_code(code: Option<&str>) -> Option<&'static str> {
+    match code {
+        Some("unsupported_country_region_territory") => Some("unsupported_country_region_territory"),
+        Some("subscription_sharing_user_not_eligible") => Some("subscription_sharing_user_not_eligible"),
+        Some("subscription_sharing_route_not_supported") => Some("subscription_sharing_route_not_supported"),
+        Some("chatpass_v2_scope_not_authorized") => Some("chatpass_v2_scope_not_authorized"),
+        Some("chatpass_v2_invalid_authorization_context") => Some("chatpass_v2_invalid_authorization_context"),
+        _ => None,
+    }
+}
+
 fn main() {
     let code = match run() {
         Ok(code) => code,
@@ -180,6 +191,10 @@ fn main() {
             if let Some(siwc) = err.downcast_ref::<siwc::Error>() {
                 // The upstream Debug implementation redacts unrecognized provider values.
                 eprintln!("error: {siwc:?}");
+                // Only emit an exact, recognized code; never print arbitrary provider text.
+                if let Some(code) = recognized_policy_code(siwc.provider_code()) {
+                    eprintln!("SIWC policy code: {code}");
+                }
             } else {
                 eprintln!("error: local probe failure (no raw error body printed)");
             }
@@ -192,6 +207,16 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn policy_diagnostics_only_allow_exact_known_codes() {
+        assert_eq!(
+            recognized_policy_code(Some("unsupported_country_region_territory")),
+            Some("unsupported_country_region_territory")
+        );
+        assert_eq!(recognized_policy_code(Some("a".repeat(36).as_str())), None);
+        assert_eq!(recognized_policy_code(None), None);
+    }
 
     fn completed(output: Value) -> Value {
         json!({"type":"response.completed", "response":{"status":"completed", "output":output}})
