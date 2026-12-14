@@ -2,7 +2,7 @@
 
 Experimental standalone Rust program; not part of the ds release. No Codex CLI or DSH required. Uses the independent siwc 0.1.0 crate and OS keychain. Its dependency has not yet been reviewed for production use.
 
-GitHub Actions currently builds only the Windows x86_64 binary and runs five offline tests; no live authorization, search, account credentials or quota use in CI. Download the Windows artifact from a successful [SIWC probe run](https://github.com/NoRegret-L/ds-tools/actions/workflows/siwc-probe.yml) and extract it. Run locally with a browser and functioning OS keychain (Linux requires Secret Service). On Unix set the executable bit after extraction.
+GitHub Actions currently builds only the Windows x86_64 binary and runs offline protocol tests; no live authorization, search, account credentials or quota use in CI. Download the Windows artifact from a successful [SIWC probe run](https://github.com/NoRegret-L/ds-tools/actions/workflows/siwc-probe.yml) and extract it. Run locally with a browser and functioning OS keychain (Linux requires Secret Service). On Unix set the executable bit after extraction.
 
 ```sh
 ./ds-siwc-probe login
@@ -31,3 +31,7 @@ $env:DS_SIWC_PROXY = "http://127.0.0.1:7890"
 ```
 
 Remove the variable with `Remove-Item Env:DS_SIWC_PROXY` to restore direct transport. SOCKS-only endpoints are not supported by this option. TLS certificate verification remains enabled. Do not disable certificate verification or proxy loopback browser callbacks.
+
+## Search response troubleshooting
+
+The probe collects completed SSE output items and merges fields missing from the final response without duplicating items by ID. It separately preserves text-only events when there are no message items. The diagnostics object contains event counts, terminal output count, completed item count and recognized output types; it does not include raw events or credentials. A completed web tool event by itself does not establish that the tool performed a search query or returned results. If search is not observed, share only the diagnostics object and the boolean/count fields, not the response ID, account identifiers or content.

@@ -1,6 +1,6 @@
 use serde_json::{json, Value};
 use siwc::{plan::ResponseRequest, store::Keychain, AppName, Client, Https};
-use std::{error::Error, time::Duration};
+use std::{collections::BTreeMap, error::Error, time::Duration};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
@@ -77,6 +77,122 @@ fn report(event: &Value) -> Result<Value> {
         "citation_count": citation_count,
         "web_search_calls": calls, "messages": messages
     }))
+}
+
+#[derive(Default)]
+struct StreamOutput {
+    counts: BTreeMap<&'static str, usize>,
+    done_items: BTreeMap<u64, Value>,
+    text: BTreeMap<(u64, u64), String>,
+    completed: Option<Value>,
+}
+
+impl StreamOutput {
+    fn observe(&mut self, event: Value) -> Result<()> {
+        let kind = match event["type"].as_str() {
+            Some("response.created") => "response.created",
+            Some("response.in_progress") => "response.in_progress",
+            Some("response.queued") => "response.queued",
+            Some("response.output_item.added") => "response.output_item.added",
+            Some("response.output_item.done") => "response.output_item.done",
+            Some("response.content_part.added") => "response.content_part.added",
+            Some("response.content_part.done") => "response.content_part.done",
+            Some("response.output_text.delta") => "response.output_text.delta",
+            Some("response.output_text.done") => "response.output_text.done",
+            Some("response.output_text.annotation.added") => "response.output_text.annotation.added",
+            Some("response.web_search_call.in_progress") => "response.web_search_call.in_progress",
+            Some("response.web_search_call.searching") => "response.web_search_call.searching",
+            Some("response.web_search_call.completed") => "response.web_search_call.completed",
+            Some("response.completed") => "response.completed",
+            _ => "other",
+        };
+        *self.counts.entry(kind).or_default() += 1;
+        match kind {
+            "response.output_item.done" => {
+                if let Some(index) = event["output_index"].as_u64() {
+                    if event["item"].is_object() {
+                        self.done_items.insert(index, event["item"].clone());
+                    }
+                }
+            }
+            "response.output_text.delta" | "response.output_text.done" => {
+                if let (Some(output), Some(content)) = (
+                    event["output_index"].as_u64(),
+                    event["content_index"].as_u64(),
+                ) {
+                    let field = if kind == "response.output_text.done" { "text" } else { "delta" };
+                    if let Some(value) = event[field].as_str() {
+                        let text = self.text.entry((output, content)).or_default();
+                        if field == "text" {
+                            *text = value.to_owned();
+                        } else {
+                            text.push_str(value);
+                        }
+                    }
+                }
+            }
+            "response.completed" => {
+                if event["response"]["status"] != "completed" || self.completed.is_some() {
+                    return Err("invalid terminal response".into());
+                }
+                self.completed = Some(event);
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn finish(self) -> Result<Value> {
+        let mut event = self.completed.ok_or("stream ended without response.completed")?;
+        let mut output = event["response"]["output"].as_array().cloned().unwrap_or_default();
+        let final_count = output.len();
+        let done_count = self.done_items.len();
+        for item in self.done_items.into_values() {
+            let id = item["id"].as_str();
+            if let Some(existing) = id.and_then(|id| {
+                output.iter_mut().find(|x| x["id"].as_str() == Some(id))
+            }) {
+                fill_missing(existing, &item);
+            } else if id.is_some() || final_count == 0 {
+                output.push(item);
+            }
+        }
+        event["response"]["output"] = Value::Array(output);
+        let mut result = report(&event)?;
+        let stream_text: Vec<_> = self.text.into_iter().map(|((output, content), text)| {
+            json!({"output_index": output, "content_index": content, "text": text})
+        }).collect();
+        // Text-only events are not proof of a web search; preserve them separately.
+        if result["messages"].as_array().is_some_and(Vec::is_empty) {
+            result["stream_text"] = json!(stream_text);
+        }
+        let output_types: Vec<_> = event["response"]["output"].as_array().unwrap()
+            .iter().map(|item| match item["type"].as_str() {
+                Some("message") => "message",
+                Some("web_search_call") => "web_search_call",
+                Some("reasoning") => "reasoning",
+                _ => "other",
+            }).collect();
+        result["diagnostics"] = json!({
+            "event_counts": self.counts,
+            "terminal_output_items": final_count,
+            "stream_done_items": done_count,
+            "merged_output_types": output_types,
+            "stream_text_parts": stream_text.len()
+        });
+        Ok(result)
+    }
+}
+
+// The terminal item is authoritative; fill only fields that are absent or null.
+fn fill_missing(target: &mut Value, fallback: &Value) {
+    if target.is_null() {
+        *target = fallback.clone();
+    } else if let (Some(target), Some(fallback)) = (target.as_object_mut(), fallback.as_object()) {
+        for (key, value) in fallback {
+            fill_missing(target.entry(key.clone()).or_insert(Value::Null), value);
+        }
+    }
 }
 
 fn usage() {
@@ -156,15 +272,12 @@ fn run() -> Result<i32> {
     }
     let request = ResponseRequest::from_json(&request_body(model, &args[3], cmd == "search").to_string())?;
     eprintln!("Using your ChatGPT plan for model {model}.");
-    let mut completed = None;
+    let mut stream = StreamOutput::default();
     for event in client.stream_response(account.id(), &request)? {
         let event = event?;
-        if event.event_type() == Some("response.completed") {
-            let value: Value = serde_json::from_str(event.json())?;
-            completed = Some(report(&value)?);
-        }
+        stream.observe(serde_json::from_str(event.json())?)?;
     }
-    let report = completed.ok_or("stream ended without response.completed")?;
+    let report = stream.finish()?;
     println!("{}", serde_json::to_string_pretty(&report)?);
     if report["search_completed"] != true {
         eprintln!("No completed native search action was returned.");
@@ -216,6 +329,64 @@ mod tests {
         );
         assert_eq!(recognized_policy_code(Some("a".repeat(36).as_str())), None);
         assert_eq!(recognized_policy_code(None), None);
+    }
+
+    #[test]
+    fn empty_terminal_output_recovers_completed_stream_items() {
+        let mut stream = StreamOutput::default();
+        stream.observe(json!({"type":"response.output_item.done","output_index":0,
+            "item":{"id":"ws_test","type":"web_search_call","status":"completed",
+                "action":{"type":"search","sources":[{"url":"https://example.com"}]},
+                "results":[{"type":"text_result","url":"https://example.com"}]}})).unwrap();
+        stream.observe(json!({"type":"response.output_item.done","output_index":1,
+            "item":{"id":"msg_test","type":"message","content":[{"type":"output_text","text":"Answer"}]}})).unwrap();
+        stream.observe(completed(json!([]))).unwrap();
+        let r = stream.finish().unwrap();
+        assert_eq!(r["search_completed"], true);
+        assert_eq!(r["raw_text_hits"], 1);
+        assert_eq!(r["messages"][0]["text"], "Answer");
+        assert_eq!(r["diagnostics"]["terminal_output_items"], 0);
+        assert_eq!(r["diagnostics"]["stream_done_items"], 2);
+    }
+
+    #[test]
+    fn terminal_and_stream_items_are_not_duplicated() {
+        let mut stream = StreamOutput::default();
+        stream.observe(json!({"type":"response.output_item.done","output_index":0,
+            "item":{"id":"ws_test","type":"web_search_call","status":"completed",
+                "action":{"type":"search","sources":[{"url":"https://example.com"}]},
+                "results":[{"type":"text_result"}]}})).unwrap();
+        stream.observe(completed(json!([{"id":"ws_test","type":"web_search_call",
+            "status":"completed","action":{"type":"search"}}]))).unwrap();
+        let r = stream.finish().unwrap();
+        assert_eq!(r["web_search_calls"].as_array().unwrap().len(), 1);
+        assert_eq!(r["raw_text_hits"], 1);
+        assert_eq!(r["sources_available"], true);
+    }
+
+    #[test]
+    fn text_deltas_and_tool_events_do_not_fabricate_search_results() {
+        let mut stream = StreamOutput::default();
+        stream.observe(json!({"type":"response.output_text.delta","output_index":1,
+            "content_index":0,"delta":"Hel"})).unwrap();
+        stream.observe(json!({"type":"response.output_text.delta","output_index":1,
+            "content_index":0,"delta":"lo"})).unwrap();
+        stream.observe(json!({"type":"response.output_text.done","output_index":1,
+            "content_index":0,"text":"Hello"})).unwrap();
+        stream.observe(json!({"type":"response.web_search_call.completed","output_index":0})).unwrap();
+        stream.observe(completed(json!([]))).unwrap();
+        let r = stream.finish().unwrap();
+        assert_eq!(r["search_completed"], false);
+        assert_eq!(r["stream_text"][0]["text"], "Hello");
+        assert_eq!(r["diagnostics"]["event_counts"]["response.web_search_call.completed"], 1);
+    }
+
+    #[test]
+    fn stream_without_terminal_event_is_not_success() {
+        let mut stream = StreamOutput::default();
+        stream.observe(json!({"type":"response.output_item.done","output_index":0,
+            "item":{"id":"ws_test","type":"web_search_call","status":"completed","action":{"type":"search"}}})).unwrap();
+        assert!(stream.finish().is_err());
     }
 
     fn completed(output: Value) -> Value {
