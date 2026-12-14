@@ -18,3 +18,16 @@ Exit 0 means a completed native search action was observed. Exit 3 means a compl
 CI generates a lockfile in the Windows job; it is uploaded separately for review before any production integration. No changes to the ds package, CLI, MCP or release contract. This experiment is not a production backend.
 
 References: https://developers.openai.com/siwc/token-sharing-open-source and https://docs.rs/siwc/0.1.0/siwc/
+
+## Login troubleshooting
+
+Run `login` without a trailing backslash. Keep the terminal open while completing browser authorization. The probe prints the current stage and the SIWC library's redacted error category, HTTP status and underlying cause when available. Never share browser callback URLs or credentials.
+
+The SIWC transport does not automatically use your system proxy. If your browser uses a proxy, explicitly configure its existing HTTP CONNECT listener in PowerShell before retrying (replace the port with your actual HTTP proxy port):
+
+```powershell
+$env:DS_SIWC_PROXY = "http://127.0.0.1:7890"
+.\ds-siwc-probe.exe login
+```
+
+Remove the variable with `Remove-Item Env:DS_SIWC_PROXY` to restore direct transport. SOCKS-only endpoints are not supported by this option. TLS certificate verification remains enabled. Do not disable certificate verification or proxy loopback browser callbacks.

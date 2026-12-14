@@ -92,9 +92,21 @@ fn run() -> Result<i32> {
         _ => { usage(); return Ok(2); }
     }
     let store = Keychain::open_sealed("io.github.ds-tools.siwc-probe", "ds-tools-siwc-probe")?;
-    let client = Client::new(AppName::new("ds-tools SIWC Probe")?, store, Https::new()?);
+    let https = match std::env::var("DS_SIWC_PROXY") {
+        Ok(proxy) if !proxy.trim().is_empty() => {
+            eprintln!("SIWC transport: explicit HTTP CONNECT proxy");
+            Https::builder().proxy(proxy.trim())?.build()?
+        }
+        _ => {
+            eprintln!("SIWC transport: direct connection");
+            Https::new()?
+        }
+    };
+    let client = Client::new(AppName::new("ds-tools SIWC Probe")?, store, https);
     if cmd == "login" {
+        eprintln!("SIWC stage: loading local accounts");
         let accounts = client.accounts()?;
+        eprintln!("SIWC stage: preparing browser authorization");
         let sign_in = match accounts.as_slice() {
             [] => client.add_account()?,
             [account] => client.sign_in_again(account.id())?,
@@ -103,9 +115,11 @@ fn run() -> Result<i32> {
         if sign_in.open_browser().is_err() {
             eprintln!("Open this local sign-in link in your browser: {}", sign_in.start_link());
         }
+        eprintln!("SIWC stage: waiting for callback, exchanging tokens, validating identity and saving credentials");
         let account = sign_in.finish(Duration::from_secs(300))?.into_account();
         let identity = account.identity();
         eprintln!("Signed in: {} ({})", identity.email().or(identity.name()).unwrap_or("unknown identity"), account.id());
+        eprintln!("SIWC stage: checking plan permission");
         account.check_plan_use()?;
         eprintln!("Using your ChatGPT plan. Manage usage: https://chatgpt.com/");
         return Ok(0);
@@ -162,7 +176,15 @@ fn run() -> Result<i32> {
 fn main() {
     let code = match run() {
         Ok(code) => code,
-        Err(_err) => { eprintln!("error: SIWC probe failed (authorization, account, model, storage, request or stream). No raw error body printed."); 1 }
+        Err(err) => {
+            if let Some(siwc) = err.downcast_ref::<siwc::Error>() {
+                // The upstream Debug implementation redacts unrecognized provider values.
+                eprintln!("error: {siwc:?}");
+            } else {
+                eprintln!("error: local probe failure (no raw error body printed)");
+            }
+            1
+        }
     };
     std::process::exit(code);
 }
