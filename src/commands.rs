@@ -56,7 +56,10 @@ pub async fn search(
     if outcome.filtered > 0 {
         eprintln!("filtered out {} result(s)", outcome.filtered);
     }
-    let text = if provider == crate::search::Provider::Openai && json {
+    for warning in &outcome.warnings {
+        eprintln!("warning: {warning}");
+    }
+    let text = if provider != crate::search::Provider::Deepseek && json {
         format!(
             "{}\n",
             serde_json::to_string_pretty(&output::search_value(&outcome.results, max_chars))?

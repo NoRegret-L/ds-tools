@@ -27,6 +27,18 @@ pub fn search_value(results: &[crate::api::SearchResult], max_chars: usize) -> s
         .iter()
         .map(|item| {
             let mut entry = serde_json::json!({"title": item.title, "url": item.url});
+            if !item.providers.is_empty() {
+                entry["providers"] = serde_json::json!(item.providers);
+                if let Some(snippet) = &item.snippet {
+                    entry["snippet"] = serde_json::json!(truncate(snippet, max_chars));
+                }
+                if let Some(site_name) = &item.site_name {
+                    entry["site_name"] = serde_json::json!(site_name);
+                }
+                if let Some(date) = &item.date {
+                    entry["date"] = serde_json::json!(date);
+                }
+            }
             if let Some(summary) = &item.summary {
                 entry["summary"] = serde_json::json!(truncate(summary, max_chars));
             }
@@ -58,6 +70,9 @@ pub fn render_search(results: &[SearchResult], max_chars: usize, json: bool) -> 
     for (index, item) in results.iter().enumerate() {
         out.push_str(&format!("{}. {}\n", index + 1, item.title));
         out.push_str(&format!("   {}\n", item.url));
+        if !item.providers.is_empty() {
+            out.push_str(&format!("   [{}]\n", item.providers.join(", ")));
+        }
         if let Some(summary) = &item.summary {
             out.push_str(&format!("   {}\n", truncate(summary, max_chars)));
         }

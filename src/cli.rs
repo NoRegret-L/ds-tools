@@ -17,8 +17,8 @@ pub enum Command {
 
     /// Search the web through DeepSeek or OpenAI
     Search {
-        /// Search backend (DeepSeek remains the default)
-        #[arg(long, value_enum, default_value = "deepseek")]
+        /// Search backend (auto combines eligible providers)
+        #[arg(long, value_enum, default_value = "auto")]
         provider: crate::search::Provider,
 
         /// OpenAI model ID (or DS_OPENAI_MODEL)
@@ -29,7 +29,7 @@ pub enum Command {
         /// Reads from stdin when omitted and stdin is piped
         query: Option<String>,
 
-        /// Maximum number of results (1-50)
+        /// Maximum results per provider (1-50)
         #[arg(short, long, default_value_t = 10, value_parser = clap::value_parser!(u8).range(1..=50))]
         count: u8,
 
@@ -324,4 +324,31 @@ pub enum ConfigCommand {
 
     /// Delete the stored credential
     Clear,
+}
+
+#[cfg(test)]
+mod search_cli_tests {
+    use super::*;
+    use crate::search::Provider;
+
+    #[test]
+    fn search_defaults_to_auto_and_allows_explicit_provider() {
+        for (args, expected) in [
+            (vec!["ds", "search", "test"], Provider::Auto),
+            (
+                vec!["ds", "search", "test", "--provider", "deepseek"],
+                Provider::Deepseek,
+            ),
+            (
+                vec!["ds", "search", "test", "--provider", "openai"],
+                Provider::Openai,
+            ),
+        ] {
+            let cli = Cli::try_parse_from(args).unwrap();
+            let Command::Search { provider, .. } = cli.command else {
+                panic!("expected search command");
+            };
+            assert_eq!(provider, expected);
+        }
+    }
 }

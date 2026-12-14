@@ -26,6 +26,18 @@ CLI、加密凭据存储和 MCP 服务器均已完整实现。`ds doctor` 会检
 已知的服务端提取行为（实测，不可配置）：HTML 表格会被压平为以竖线连接的纯文本行，而不是 Markdown 表格；非活动标签页或隐藏区域中的内容可能被完全省略。
 
 
+## 默认多提供商搜索
+
+`ds search "query"` 与 MCP `search` 默认使用 auto，并发查询可用的 DeepSeek 和 OpenAI，跳过未配置的提供商，单侧失败时保留另一侧成功结果。两侧均可用时，查询会发送给双方，并可能同时消耗额度。OpenAI 必须已在本地授权且选定模型（--model 或 DS_OPENAI_MODEL）。没有任何成功后端时返回错误；成功但无结果与失败不同。
+
+```sh
+ds search "Vision Transformer" --count 5 --json
+ds search "Vision Transformer" --provider deepseek
+ds search "Vision Transformer" --provider openai
+```
+
+auto 中 count 为每个提供商上限（count 5 时双后端合计最多 10 条，再按完全相同的 URL 去重）。顺序固定为 DeepSeek 在前、OpenAI 在后，结果附带 providers 数组，重复 URL 保留首个提供商的完整记录，不伪造评分、不混合字段。CLI 部分失败提示走 stderr；MCP 在原 JSON 数组后追加警告文本块。DeepSeek 专属参数 need_content、min_rerank、min_authority 会令 auto 仅查询 DeepSeek，且不能与显式 OpenAI 模型同时使用。显式单后端及旧 deepseek_search 工具保留原输出契约。若希望保持旧行为或限制查询共享与额度消耗，请使用 --provider deepseek。各后端缓存、用量独立。
+
 ## OpenAI 联网搜索（Sign in with ChatGPT）
 
 通过官方 SIWC 授权协议与 Rust 开源库 [siwc](https://docs.rs/siwc/0.1.0/siwc/) 使用符合条件的 ChatGPT 套餐额度，无需 Codex CLI 或 DeepSeek API Key。源码编译最低需要 Rust 1.89；初期仅验证 Windows，Linux/macOS 尚未完成集成验证。

@@ -30,6 +30,8 @@ async fn throttle(min_interval: Option<Duration>) {
 pub struct SearchResult {
     pub title: String,
     pub url: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub providers: Vec<String>,
     #[serde(default, deserialize_with = "empty_to_none")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub summary: Option<String>,
@@ -967,6 +969,7 @@ mod tests {
             authority,
             site_name: None,
             date: None,
+            providers: Vec::new(),
         };
         let mut results = vec![
             make("https://docs.example.com/a", Some(2.0), Some(3)),

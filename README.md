@@ -24,6 +24,18 @@ Unofficial tool.
 Known server-side extraction behavior (observed, not configurable): HTML tables are flattened into pipe-joined plain-text lines instead of Markdown tables, and content inside inactive tabs or otherwise hidden sections may be omitted entirely.
 
 
+## Default multi-provider search
+
+`ds search "query"` and the MCP `search` tool now default to `auto`. They concurrently query eligible DeepSeek and OpenAI providers, skip unconfigured providers, and keep successful results if the other request fails. Both providers receive the query and may consume quota. OpenAI is eligible only with local ChatGPT authorization and an explicit model or DS_OPENAI_MODEL. If no backend succeeds, the call fails. An empty successful result is distinct from an error.
+
+```sh
+ds search "Vision Transformer" --count 5 --json
+ds search "Vision Transformer" --provider deepseek
+ds search "Vision Transformer" --provider openai
+```
+
+In auto mode, count is per provider (up to 10 total for two providers with count 5). Results retain provider order (DeepSeek first), deduplicate exact URLs, and include a `providers` array. For a duplicate, the first provider's row is kept without inventing scores or mixing fields. The CLI prints partial failure warnings to stderr; MCP appends a warning text block after the JSON result. DeepSeek-only options (need_content/min_rerank/min_authority) restrict auto to DeepSeek; they cannot be combined with an explicit OpenAI model. Explicit single-provider calls and the legacy `deepseek_search` tool retain their output contract. Use `--provider deepseek` to keep the old default behavior or limit query sharing and quota consumption. Caches and usage remain independent per backend.
+
 ## OpenAI web search (Sign in with ChatGPT)
 
 The OpenAI backend uses the official SIWC authorization protocol through the pinned [siwc Rust crate](https://docs.rs/siwc/0.1.0/siwc/). It uses your eligible ChatGPT plan quota, not a DeepSeek API key. Model and account permissions apply. No Codex CLI is needed. The source build requires Rust 1.89 or newer. Windows is the initial validation platform; macOS and Linux integration is not yet verified.

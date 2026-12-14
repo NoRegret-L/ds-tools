@@ -62,23 +62,32 @@ impl KeyStore {
     }
 
     pub fn load(&self) -> Result<String> {
+        self.load_optional()?
+            .with_context(|| self.missing_key_message())
+    }
+
+    /// Missing credentials are not errors in automatic provider discovery.
+    pub fn load_optional(&self) -> Result<Option<String>> {
         if let Some(key) = self.env_key() {
-            return Ok(key);
+            return Ok(Some(key));
         }
 
         let path = self.path()?;
-        if !path.exists() {
-            bail!("{}", self.missing_key_message());
-        }
-
-        let text = std::fs::read_to_string(&path)
-            .with_context(|| format!("failed to read {}", path.display()))?;
-        open(&machine_key()?, text.trim()).with_context(|| {
-            format!(
-                "failed to decrypt the {} credential file; the machine key may have changed, run `{}` again",
-                self.label, self.set_key_command
-            )
-        })
+        let text = match std::fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(err) => {
+                return Err(err).with_context(|| format!("failed to read {}", path.display()));
+            }
+        };
+        open(&machine_key()?, text.trim())
+            .with_context(|| {
+                format!(
+                    "failed to decrypt the {} credential file; the machine key may have changed, run `{}` again",
+                    self.label, self.set_key_command
+                )
+            })
+            .map(Some)
     }
 
     pub fn set_key(&self, stdin: bool, from_env: Option<&str>) -> Result<()> {
