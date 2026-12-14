@@ -1,0 +1,9 @@
+[package]
+name = "ds-siwc-probe"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+siwc = { version = "=0.1.0", features = ["https", "keychain"] }
+serde_json = "1"

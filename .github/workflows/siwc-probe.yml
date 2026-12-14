@@ -1,0 +1,74 @@
+name: SIWC probe
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'experiments/siwc-probe/**'
+      - '.github/workflows/siwc-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: siwc-probe-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  lock:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo generate-lockfile --manifest-path experiments/siwc-probe/Cargo.toml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: siwc-probe-lock
+          path: experiments/siwc-probe/Cargo.lock
+          if-no-files-found: error
+          retention-days: 14
+  build:
+    needs: lock
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            name: linux-x86_64
+            binary: ds-siwc-probe
+          - os: windows-latest
+            name: windows-x86_64
+            binary: ds-siwc-probe.exe
+          - os: macos-15
+            name: macos-arm64
+            binary: ds-siwc-probe
+    runs-on: ${{ matrix.os }}
+    env:
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    defaults:
+      run:
+        working-directory: experiments/siwc-probe
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/download-artifact@v4
+        with:
+          name: siwc-probe-lock
+          path: experiments/siwc-probe
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: experiments/siwc-probe
+          key: siwc-probe-${{ matrix.name }}
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - shell: bash
+        run: ./target/release/${{ matrix.binary }} --help
+      - uses: actions/upload-artifact@v4
+        with:
+          name: siwc-probe-${{ matrix.name }}
+          path: experiments/siwc-probe/target/release/${{ matrix.binary }}
+          if-no-files-found: error
+          retention-days: 14
