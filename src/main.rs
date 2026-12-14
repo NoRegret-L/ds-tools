@@ -9,8 +9,10 @@ mod mcp;
 mod mcp_media;
 mod media;
 mod migration;
+mod openai;
 mod opencode;
 mod output;
+mod search;
 mod usage;
 
 use clap::Parser;
@@ -41,6 +43,8 @@ async fn dispatch(command: Command) -> anyhow::Result<i32> {
             Ok(0)
         }
         Command::Search {
+            provider,
+            model,
             query,
             count,
             need_content,
@@ -54,6 +58,8 @@ async fn dispatch(command: Command) -> anyhow::Result<i32> {
             output,
         } => {
             commands::search(
+                provider,
+                model,
                 query,
                 count,
                 need_content,
@@ -92,6 +98,7 @@ async fn dispatch(command: Command) -> anyhow::Result<i32> {
             keep_markdown,
             output,
         } => media::tts(text, input, voice, format, keep_markdown, output).await,
+        Command::Openai { command } => openai::command(command).await,
         Command::Balance { json, output } => commands::balance(json, output).await,
         Command::Opencode {
             json,

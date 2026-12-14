@@ -19,6 +19,8 @@ pub const EXIT_PARTIAL_FAILURE: i32 = 9;
 
 #[allow(clippy::too_many_arguments)]
 pub async fn search(
+    provider: crate::search::Provider,
+    model: Option<String>,
     query: Option<String>,
     count: u8,
     need_content: bool,
@@ -31,41 +33,34 @@ pub async fn search(
     refresh: bool,
     output: Option<PathBuf>,
 ) -> Result<i32> {
-    let query = resolve_query(query)?;
-    let client = DeepSeekClient::from_config()?;
-    let cache = Cache::from_config(client.config());
-
-    let outcome = cache::search(
-        &client,
-        cache.as_ref(),
-        &query,
+    let config = Config::load()?;
+    let request = crate::search::Request {
+        provider,
+        model,
+        query: resolve_query(query)?,
         count,
         need_content,
-        cache::CacheMode::from_flags(no_cache, refresh),
-    )
-    .await;
-    record(&client, usage::KIND_SEARCH, &outcome);
-    let outcome = outcome?;
+        filter: SearchFilter {
+            min_rerank,
+            min_authority,
+            domains: domain,
+        },
+        mode: cache::CacheMode::from_flags(no_cache, refresh),
+    };
+    let outcome = crate::search::execute(&config, request).await?;
     if outcome.from_cache {
         eprintln!("cache hit");
     } else if refresh && outcome.wrote_cache {
         eprintln!("cache refreshed");
     }
-
-    let mut results = outcome.value;
-    let filter = SearchFilter {
-        min_rerank,
-        min_authority,
-        domains: domain,
-    };
-    if !filter.is_empty() {
-        let removed = filter.apply(&mut results);
-        if removed > 0 {
-            eprintln!("filtered out {removed} result(s)");
-        }
+    if outcome.filtered > 0 {
+        eprintln!("filtered out {} result(s)", outcome.filtered);
     }
-
-    let text = output::render_search(&results, max_chars, json)?;
+    let text = if provider == crate::search::Provider::Openai && json {
+        format!("{}\n", serde_json::to_string_pretty(&output::search_value(&outcome.results, max_chars))?)
+    } else {
+        output::render_search(&outcome.results, max_chars, json)?
+    };
     output::emit(&text, output.as_deref())?;
     Ok(0)
 }

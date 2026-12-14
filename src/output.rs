@@ -22,6 +22,29 @@ pub fn emit(text: &str, output: Option<&Path>) -> Result<()> {
     }
 }
 
+pub fn search_value(results: &[crate::api::SearchResult], max_chars: usize) -> serde_json::Value {
+    let items: Vec<serde_json::Value> = results
+        .iter()
+        .map(|item| {
+            let mut entry = serde_json::json!({"title": item.title, "url": item.url});
+            if let Some(summary) = &item.summary {
+                entry["summary"] = serde_json::json!(truncate(summary, max_chars));
+            }
+            if let Some(content) = &item.content {
+                entry["content"] = serde_json::json!(truncate(content, max_chars));
+            }
+            if let Some(rerank_score) = item.rerank_score {
+                entry["rerank_score"] = serde_json::json!(rerank_score);
+            }
+            if let Some(authority) = item.authority {
+                entry["authority"] = serde_json::json!(authority);
+            }
+            entry
+        })
+        .collect();
+    serde_json::Value::Array(items)
+}
+
 pub fn render_search(results: &[SearchResult], max_chars: usize, json: bool) -> Result<String> {
     if json {
         return Ok(format!("{}\n", serde_json::to_string_pretty(results)?));

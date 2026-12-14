@@ -15,8 +15,16 @@ pub enum Command {
     /// Run as an MCP server over stdio
     Mcp,
 
-    /// Search the web through the DeepSeek Search API
+    /// Search the web through DeepSeek or OpenAI
     Search {
+        /// Search backend (DeepSeek remains the default)
+        #[arg(long, value_enum, default_value = "deepseek")]
+        provider: crate::search::Provider,
+
+        /// OpenAI model ID (or DS_OPENAI_MODEL)
+        #[arg(long)]
+        model: Option<String>,
+
         /// Query text; DeepSeek operators such as site:, after: and quotes are supported.
         /// Reads from stdin when omitted and stdin is piped
         query: Option<String>,
@@ -131,6 +139,12 @@ pub enum Command {
         /// Destination audio file (must not already exist)
         #[arg(short, long)]
         output: PathBuf,
+    },
+
+    /// Manage ChatGPT subscription authorization and models
+    Openai {
+        #[command(subcommand)]
+        command: OpenaiCommand,
     },
 
     /// Show the DeepSeek account balance
@@ -264,6 +278,18 @@ pub enum OpencodeCommand {
 
     /// Delete the stored OpenCode Go credential
     Clear,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum OpenaiCommand {
+    /// Sign in with ChatGPT in a browser
+    Login,
+    /// Show local account IDs and plan authorization
+    Status,
+    /// List models available to the selected account
+    Models,
+    /// Sign out locally
+    Logout,
 }
 
 #[derive(Debug, Subcommand)]

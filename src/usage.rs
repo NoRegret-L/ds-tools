@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::config::Config;
 
 pub const KIND_SEARCH: &str = "search";
+pub const KIND_OPENAI_SEARCH: &str = "openai_search";
 pub const KIND_FETCH: &str = "fetch";
 pub const KIND_BALANCE: &str = "balance";
 pub const KIND_ASR: &str = "asr";
@@ -185,6 +186,7 @@ pub struct Summary {
     pub first_ts: Option<u64>,
     pub last_ts: Option<u64>,
     pub search_calls: u64,
+    pub openai_search_calls: u64,
     pub fetch_calls: u64,
     pub balance_calls: u64,
     pub asr_calls: u64,
@@ -202,6 +204,7 @@ impl Summary {
         self.last_ts = Some(self.last_ts.map_or(event.ts, |ts| ts.max(event.ts)));
         match event.kind.as_str() {
             KIND_SEARCH => self.search_calls += 1,
+            KIND_OPENAI_SEARCH => self.openai_search_calls += 1,
             KIND_FETCH => self.fetch_calls += 1,
             KIND_BALANCE => self.balance_calls += 1,
             KIND_ASR => self.asr_calls += 1,
@@ -294,6 +297,7 @@ pub fn render(summary: &Summary, json: bool) -> Result<String> {
         _ => out.push_str("no usage recorded\n"),
     }
     out.push_str(&format!("search calls: {}\n", summary.search_calls));
+    out.push_str(&format!("OpenAI search calls: {}\n", summary.openai_search_calls));
     out.push_str(&format!("fetch calls: {}\n", summary.fetch_calls));
     out.push_str(&format!("balance calls: {}\n", summary.balance_calls));
     out.push_str(&format!("asr calls: {}\n", summary.asr_calls));
@@ -303,7 +307,7 @@ pub fn render(summary: &Summary, json: bool) -> Result<String> {
     out.push_str(&format!("cache hits (free): {}\n", summary.cached_hits));
     out.push_str(&format!("billable calls: {}\n", summary.billable_calls));
     out.push_str(&format!(
-        "estimated search/fetch cost (excludes media): ¥{:.3}\n",
+        "estimated search/fetch cost (excludes OpenAI and media): ¥{:.3}\n",
         summary.estimated_cost_cny
     ));
     out.push_str(&format!("log: {}\n", path()?.display()));
@@ -318,7 +322,7 @@ pub fn render_buckets(buckets: &[Bucket], json: bool) -> Result<String> {
         return Ok("no usage recorded in range\n".to_string());
     }
 
-    let mut out = String::from("Costs exclude ASR/OCR/TTS; use --json for media counts.\n");
+    let mut out = String::from("Costs exclude OpenAI and ASR/OCR/TTS; use --json for separate counts.\n");
     out.push_str(&format!(
         "{:<12} {:>7} {:>7} {:>8} {:>7} {:>7} {:>8} {:>9}\n",
         "bucket", "search", "fetch", "balance", "failed", "cache", "billable", "cost"

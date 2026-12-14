@@ -25,6 +25,23 @@ CLI、加密凭据存储和 MCP 服务器均已完整实现。`ds doctor` 会检
 
 已知的服务端提取行为（实测，不可配置）：HTML 表格会被压平为以竖线连接的纯文本行，而不是 Markdown 表格；非活动标签页或隐藏区域中的内容可能被完全省略。
 
+
+## OpenAI 联网搜索（Sign in with ChatGPT）
+
+通过官方 SIWC 授权协议与 Rust 开源库 [siwc](https://docs.rs/siwc/0.1.0/siwc/) 使用符合条件的 ChatGPT 套餐额度，无需 Codex CLI 或 DeepSeek API Key。源码编译最低需要 Rust 1.89；初期仅验证 Windows，Linux/macOS 尚未完成集成验证。
+
+```powershell
+# 如需代理，使用实际 HTTP CONNECT 代理端口。
+$env:DS_SIWC_PROXY = "http://127.0.0.1:7890"
+ds openai login
+ds openai models
+ds search "Rust programming language" --provider openai --model MODEL --json
+```
+
+MODEL 替换为模型列表中的 ID，也可设置 DS_OPENAI_MODEL。多账户时使用 DS_OPENAI_ACCOUNT 指定 `ds openai status` 返回的账户 ID；`ds openai logout` 退出本地授权。正式 ds-tools 使用独立应用身份，需要重新授权一次。凭据由 SIWC 库与系统密钥链管理，不进入命令参数或 MCP 请求。未配置 DS_SIWC_PROXY 时使用直连，始终校验 TLS 证书。
+
+CLI 与 MCP 共用搜索核心。MCP 统一工具 `search` 支持 provider、query、model、count、domain、max_chars、no_cache、refresh；需在 MCP 主机上完成登录，按需设置上述环境变量。网页内容不可信。保留原生搜索排序、按 URL 去重、在本地应用 count/domain。不混入 open_page 或生成回答，不伪造评分。OpenAI 不支持 need_content、min_rerank、min_authority，使用时明确报错。OpenAI JSON 与 MCP 输出均截断摘要；DeepSeek 原有输出格式及工具名保留。缓存按账户、模型和原始查询隔离，OpenAI 调用单独统计，不纳入 DeepSeek 费用估算。
+
 ## 安装
 
 Linux x86_64，安装到 `~/.local/bin`：

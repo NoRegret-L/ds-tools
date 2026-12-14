@@ -23,6 +23,23 @@ Unofficial tool.
 
 Known server-side extraction behavior (observed, not configurable): HTML tables are flattened into pipe-joined plain-text lines instead of Markdown tables, and content inside inactive tabs or otherwise hidden sections may be omitted entirely.
 
+
+## OpenAI web search (Sign in with ChatGPT)
+
+The OpenAI backend uses the official SIWC authorization protocol through the pinned [siwc Rust crate](https://docs.rs/siwc/0.1.0/siwc/). It uses your eligible ChatGPT plan quota, not a DeepSeek API key. Model and account permissions apply. No Codex CLI is needed. The source build requires Rust 1.89 or newer. Windows is the initial validation platform; macOS and Linux integration is not yet verified.
+
+```powershell
+# Optional: configure your actual HTTP CONNECT proxy if needed.
+$env:DS_SIWC_PROXY = "http://127.0.0.1:7890"
+ds openai login
+ds openai models
+ds search "Rust programming language" --provider openai --model MODEL --json
+```
+
+Replace MODEL with an ID from the account's model list, or set DS_OPENAI_MODEL. With multiple local accounts, set DS_OPENAI_ACCOUNT to the ID from `ds openai status`. Use `ds openai logout` to sign out locally; manage authorization in ChatGPT separately. This is a separate app registration from the experimental probe. Sign in once again. Credentials are managed by the SIWC crate with the OS keychain, never passed in argv or MCP arguments. Only authorize the account you intend to use. The transport uses direct connections unless DS_SIWC_PROXY is set; TLS verification remains enabled.
+
+The same `search` MCP tool accepts provider, query, model, count, domain, max_chars, no_cache and refresh. Configure the host's DS_OPENAI_MODEL and (if required) DS_OPENAI_ACCOUNT and DS_SIWC_PROXY in its environment. Sign in interactively on that host before using MCP. Search results are untrusted external content. A model may make multiple native searches; ds preserves returned order, deduplicates exact URLs and applies count/domain locally. Only native search text results are returned; open_page results, generated answers, unsupported content and scores are not fabricated. OpenAI rejects need_content, min_rerank and min_authority. OpenAI JSON and MCP outputs are bounded per result. Existing DeepSeek commands and deepseek_search MCP tool are unchanged in format. Cache keys include the exact query, account and model; OpenAI usage is recorded separately from DeepSeek cost estimates. The quota is governed by ChatGPT, not a fixed price per search.
+
 ## Install
 
 For Homebrew, Scoop and Debian/Ubuntu packages, see [package installation](PACKAGING.md).

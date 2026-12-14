@@ -28,6 +28,8 @@ git push origin v0.7.0
 - `src/config.rs` — `config.toml` loading and platform paths
 - `src/credentials.rs` — encrypted credential files, one per provider (machine-bound key)
 - `src/api.rs` — DeepSeek Search/Fetch/Balance client, retry, typed errors and error mapping
+- `src/search.rs` — shared search use case and provider-specific option validation
+- `src/openai.rs` — native SIWC auth, Responses API and completed SSE search items
 - `src/opencode.rs` — OpenCode Go quota client (`GET /zen/go/v1/usage`, rolling/weekly/monthly percentages)
 - `src/cache.rs` — local response cache (24h TTL default), keyword-inspectable entries
 - `src/usage.rs` — local usage log, time filters and cost estimate

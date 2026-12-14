@@ -1,9 +1,9 @@
 [package]
 name = "ds-tools"
-version = "0.8.0"
+version = "0.9.0"
 edition = "2021"
-rust-version = "1.75"
-description = "Unofficial DeepSeek Search, Fetch, OCR, ASR and TTS CLI and MCP server"
+rust-version = "1.89"
+description = "DeepSeek tools and ChatGPT web search CLI and MCP server"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/NoRegret-L/ds-tools"
 homepage = "https://github.com/NoRegret-L/ds-tools"
@@ -27,6 +27,7 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 rpassword = "7"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+siwc = { version = "=0.1.0", features = ["https", "keychain"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "sync"] }
 toml = "0.8"
 

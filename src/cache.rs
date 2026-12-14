@@ -15,6 +15,7 @@ use crate::api::{DeepSeekClient, FetchResult, SearchResult};
 use crate::config::Config;
 
 pub const KIND_SEARCH: &str = "search";
+pub const KIND_OPENAI_SEARCH: &str = "openai_search";
 pub const KIND_FETCH: &str = "fetch";
 
 #[derive(Debug, Clone)]
@@ -130,7 +131,7 @@ impl Cache {
     fn entries(&self, keyword: Option<&str>) -> Vec<(String, String, u64, Entry)> {
         let keyword = keyword.map(str::to_lowercase);
         let mut out = Vec::new();
-        for kind in [KIND_SEARCH, KIND_FETCH] {
+        for kind in [KIND_SEARCH, KIND_OPENAI_SEARCH, KIND_FETCH] {
             let Ok(read) = std::fs::read_dir(self.dir.join(kind)) else {
                 continue;
             };
@@ -168,7 +169,7 @@ impl Cache {
     /// Delete every cached entry; returns how many were removed.
     pub fn clear(&self) -> Result<usize> {
         let mut removed = 0;
-        for kind in [KIND_SEARCH, KIND_FETCH] {
+        for kind in [KIND_SEARCH, KIND_OPENAI_SEARCH, KIND_FETCH] {
             let dir = self.dir.join(kind);
             let Ok(read) = std::fs::read_dir(&dir) else {
                 continue;
@@ -301,6 +302,53 @@ pub async fn search(
     })
 }
 
+/// OpenAI search caches the unfiltered result array. Verify the full identity
+/// and exact query on read, so even a hash collision cannot cross accounts.
+pub fn openai_search(
+    cache: Option<&Cache>,
+    account: &str,
+    model: &str,
+    query: &str,
+    mode: CacheMode,
+    fetch: impl FnOnce() -> Result<Vec<SearchResult>>,
+) -> Result<Cached<Vec<SearchResult>>> {
+    let cache = cache.filter(|_| mode != CacheMode::NoCache);
+    let request = serde_json::json!({
+        "account": account,
+        "model": model,
+        "query": query,
+    });
+    let key = fnv1a64(&request.to_string());
+    if mode != CacheMode::Refresh {
+        if let Some(cache) = cache {
+            let path = cache.entry_path(KIND_OPENAI_SEARCH, &key);
+            if let Ok(text) = std::fs::read_to_string(path) {
+                if let Ok(entry) = serde_json::from_str::<Entry>(&text) {
+                    if !cache.is_expired(&entry) && entry.request == request {
+                        if let Ok(value) = serde_json::from_value(entry.payload) {
+                            return Ok(Cached {
+                                value,
+                                from_cache: true,
+                                wrote_cache: false,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let value = fetch()?;
+    let wrote_cache = cache.is_some_and(|cache| {
+        serde_json::to_value(&value)
+            .is_ok_and(|payload| cache.put(KIND_OPENAI_SEARCH, &key, request, &payload))
+    });
+    Ok(Cached {
+        value,
+        from_cache: false,
+        wrote_cache,
+    })
+}
+
 /// Fetch with cache read-through. The cache key is the trimmed URL.
 pub async fn fetch(
     client: &DeepSeekClient,
@@ -342,7 +390,7 @@ pub async fn fetch(
 }
 
 fn request_summary(kind: &str, request: &Value) -> String {
-    if kind == KIND_SEARCH {
+    if matches!(kind, KIND_SEARCH | KIND_OPENAI_SEARCH) {
         let query = request.get("query").and_then(Value::as_str).unwrap_or("");
         let count = request.get("count").and_then(Value::as_u64).unwrap_or(0);
         let need_content = request
