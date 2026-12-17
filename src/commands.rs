@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use anyhow::{bail, Context, Result};
 
 use crate::api::{DeepSeekClient, SearchFilter};
-use crate::cache::{self, Cache, Cached};
+use crate::cache::{self, Cache};
 use crate::cli::{CacheCommand, OpencodeCommand};
 use crate::config::Config;
 use crate::credentials;
@@ -22,9 +22,9 @@ pub async fn search(
     provider: crate::search::Provider,
     model: Option<String>,
     query: Option<String>,
-    count: u8,
+    count: Option<u8>,
     need_content: bool,
-    max_chars: usize,
+    max_chars: Option<usize>,
     json: bool,
     min_rerank: Option<f64>,
     min_authority: Option<i64>,
@@ -34,6 +34,8 @@ pub async fn search(
     output: Option<PathBuf>,
 ) -> Result<i32> {
     let config = Config::load()?;
+    let count = count.unwrap_or(config.default_count);
+    let max_chars = max_chars.unwrap_or(config.default_max_chars);
     let request = crate::search::Request {
         provider,
         model,
@@ -87,7 +89,7 @@ pub async fn fetch(
 
     if urls.len() == 1 {
         let outcome = cache::fetch(&client, cache.as_ref(), &urls[0], mode).await;
-        record(&client, usage::KIND_FETCH, &outcome);
+        usage::record_cached(client.config(), usage::KIND_FETCH, &outcome);
         let outcome = outcome?;
         if outcome.from_cache {
             eprintln!("cache hit");
@@ -109,7 +111,7 @@ pub async fn fetch(
     let mut failures = 0usize;
     for url in &urls {
         let outcome = cache::fetch(&client, cache.as_ref(), url, mode).await;
-        record(&client, usage::KIND_FETCH, &outcome);
+        usage::record_cached(client.config(), usage::KIND_FETCH, &outcome);
         match outcome {
             Ok(outcome) => pages.push(FetchPage {
                 url: url.clone(),
@@ -321,15 +323,6 @@ pub async fn doctor() -> Result<i32> {
             Ok(1)
         }
     }
-}
-
-fn record<T>(client: &DeepSeekClient, kind: &str, outcome: &Result<Cached<T>>) {
-    usage::record(
-        client.config(),
-        kind,
-        outcome.is_ok(),
-        outcome.as_ref().map(|o| o.from_cache).unwrap_or(false),
-    );
 }
 
 fn display_path(path: Result<PathBuf>) -> String {
