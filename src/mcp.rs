@@ -2,7 +2,7 @@ use anyhow::Result;
 use serde_json::{json, Value};
 
 use crate::api::{DeepSeekClient, SearchFilter};
-use crate::cache::{self, Cache, Cached};
+use crate::cache::{self, Cache};
 use crate::config::Config;
 use crate::usage;
 
@@ -272,8 +272,10 @@ async fn call_tool(params: Value, config: &Config) -> Result<Value, McpError> {
             let max_chars =
                 integer_argument(&arguments, "max_chars", config.default_max_chars as u64)?
                     as usize;
-            let count = u8::try_from(count.clamp(1, 50))
-                .map_err(|_| McpError::invalid_params("`count` must be between 1 and 50"))?;
+            let count = u8::try_from(count)
+                .ok()
+                .filter(|&n| (1..=50).contains(&n))
+                .ok_or_else(|| McpError::invalid_params("`count` must be between 1 and 50"))?;
             let filter = SearchFilter {
                 min_rerank: arguments.get("min_rerank").and_then(Value::as_f64),
                 min_authority: arguments.get("min_authority").and_then(Value::as_i64),
@@ -427,7 +429,7 @@ async fn run_fetch(
     let client = DeepSeekClient::from_config()?;
     let cache = Cache::from_config(client.config());
     let outcome = cache::fetch(&client, cache.as_ref(), url, mode).await;
-    record_usage(config, usage::KIND_FETCH, &outcome);
+    usage::record_cached(config, usage::KIND_FETCH, &outcome);
     let page = outcome?.value;
     Ok(fetch_output(
         &page.title,
@@ -449,15 +451,6 @@ async fn run_opencode_usage() -> Result<Value> {
     let client = crate::opencode::Client::from_config()?;
     let report = client.usage().await?;
     Ok(serde_json::to_value(report)?)
-}
-
-fn record_usage<T>(config: &Config, kind: &str, outcome: &Result<Cached<T>>) {
-    usage::record(
-        config,
-        kind,
-        outcome.is_ok(),
-        outcome.as_ref().map(|o| o.from_cache).unwrap_or(false),
-    );
 }
 
 fn search_tool_success(outcome: crate::search::Outcome, max_chars: usize) -> Value {
@@ -618,6 +611,21 @@ mod tests {
         .unwrap_err();
         assert_eq!(error.code, -32602);
         assert!(error.message.contains("query"));
+    }
+
+    #[tokio::test]
+    async fn tools_call_rejects_out_of_range_count() {
+        for count in [0, 100] {
+            let error = dispatch(
+                "tools/call",
+                json!({"name": "deepseek_search", "arguments": {"query": "q", "count": count}}),
+                &Config::default(),
+            )
+            .await
+            .unwrap_err();
+            assert_eq!(error.code, -32602, "count: {count}");
+            assert!(error.message.contains("between 1 and 50"));
+        }
     }
 
     #[tokio::test]
