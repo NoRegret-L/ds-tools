@@ -1,6 +1,6 @@
 [package]
 name = "ds-tools"
-version = "0.10.0"
+version = "0.11.0"
 edition = "2021"
 rust-version = "1.89"
 description = "DeepSeek tools and ChatGPT web search CLI and MCP server"

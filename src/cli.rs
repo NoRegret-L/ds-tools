@@ -15,10 +15,10 @@ pub enum Command {
     /// Run as an MCP server over stdio
     Mcp,
 
-    /// Search the web through DeepSeek or OpenAI
+    /// Search the web through OpenAI (default) or DeepSeek
     Search {
-        /// Search backend (auto | deepseek | openai)
-        #[arg(long, value_parser = parse_provider, default_value = "auto")]
+        /// Search backend (openai | deepseek)
+        #[arg(long, value_parser = parse_provider, default_value = "openai")]
         provider: crate::search::Provider,
 
         /// OpenAI model ID (or DS_OPENAI_MODEL)
@@ -29,7 +29,7 @@ pub enum Command {
         /// Reads from stdin when omitted and stdin is piped
         query: Option<String>,
 
-        /// Maximum results per provider (1-50); defaults to config.default_count
+        /// Maximum results (1-50); defaults to config.default_count
         #[arg(short, long, value_parser = clap::value_parser!(u8).range(1..=50))]
         count: Option<u8>,
 
@@ -217,11 +217,10 @@ pub enum Command {
 
 fn parse_provider(value: &str) -> std::result::Result<crate::search::Provider, String> {
     match value {
-        "auto" => Ok(crate::search::Provider::Auto),
         "deepseek" => Ok(crate::search::Provider::Deepseek),
         "openai" => Ok(crate::search::Provider::Openai),
         other => Err(format!(
-            "unknown provider '{other}'; expected auto, deepseek or openai"
+            "unknown provider '{other}'; expected openai or deepseek"
         )),
     }
 }
@@ -343,9 +342,9 @@ mod search_cli_tests {
     use crate::search::Provider;
 
     #[test]
-    fn search_defaults_to_auto_and_allows_explicit_provider() {
+    fn search_defaults_to_openai_and_allows_explicit_provider() {
         for (args, expected) in [
-            (vec!["ds", "search", "test"], Provider::Auto),
+            (vec!["ds", "search", "test"], Provider::Openai),
             (
                 vec!["ds", "search", "test", "--provider", "deepseek"],
                 Provider::Deepseek,
@@ -366,6 +365,7 @@ mod search_cli_tests {
     #[test]
     fn search_rejects_unknown_provider() {
         assert!(Cli::try_parse_from(["ds", "search", "test", "--provider", "bogus"]).is_err());
+        assert!(Cli::try_parse_from(["ds", "search", "test", "--provider", "auto"]).is_err());
     }
 
     #[test]
@@ -380,7 +380,7 @@ mod search_cli_tests {
         else {
             panic!("expected search command");
         };
-        assert_eq!(provider, crate::search::Provider::Auto);
+        assert_eq!(provider, crate::search::Provider::Openai);
         assert_eq!(count, None);
         assert_eq!(max_chars, None);
     }

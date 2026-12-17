@@ -26,17 +26,16 @@ CLI、加密凭据存储和 MCP 服务器均已完整实现。`ds doctor` 会检
 已知的服务端提取行为（实测，不可配置）：HTML 表格会被压平为以竖线连接的纯文本行，而不是 Markdown 表格；非活动标签页或隐藏区域中的内容可能被完全省略。
 
 
-## 默认多提供商搜索
+## 默认联网搜索
 
-`ds search "query"` 与 MCP `search` 默认使用 auto，并发查询可用的 DeepSeek 和 OpenAI，跳过未配置的提供商，单侧失败时保留另一侧成功结果。两侧均可用时，查询会发送给双方，并可能同时消耗额度。OpenAI 必须已在本地授权且选定模型（--model 或 DS_OPENAI_MODEL）。没有任何成功后端时返回错误；成功但无结果与失败不同。
+`ds search "query"` 与 MCP `search` 默认使用 OpenAI（ChatGPT SIWC 原生联网搜索）。OpenAI 需要本地完成 ChatGPT 授权并选择模型（`--model` 或 `DS_OPENAI_MODEL`）；缺少任一项时直接报错并给出提示。使用 `--provider deepseek`（MCP `provider: "deepseek"`）可显式改用 DeepSeek。自动降级、并发聚合、跨后端 URL 去重与 `providers` 来源标记均已移除。
 
 ```sh
 ds search "Vision Transformer" --count 5 --json
 ds search "Vision Transformer" --provider deepseek
-ds search "Vision Transformer" --provider openai
 ```
 
-auto 中 count 为每个提供商上限（count 5 时双后端合计最多 10 条，再按完全相同的 URL 去重）。顺序固定为 DeepSeek 在前、OpenAI 在后，结果附带 providers 数组，重复 URL 保留首个提供商的完整记录，不伪造评分、不混合字段。CLI 部分失败提示走 stderr；MCP 在原 JSON 数组后追加警告文本块。DeepSeek 专属参数 need_content、min_rerank、min_authority 会令 auto 仅查询 DeepSeek，且不能与显式 OpenAI 模型同时使用。显式单后端及旧 deepseek_search 工具保留原输出契约。若希望保持旧行为或限制查询共享与额度消耗，请使用 --provider deepseek。各后端缓存、用量独立。
+`count` 是当前后端的返回条数上限（1-50）。OpenAI 保留原生搜索顺序与后端自身的精确 URL 去重，本地统一应用 `domain` 过滤和字符截断。OpenAI 不支持 need_content、min_rerank、min_authority，传入会明确报错。旧 `deepseek_search` MCP 工具保持固定 DeepSeek 行为。各后端缓存键与用量统计继续隔离。
 
 ## OpenAI 联网搜索（Sign in with ChatGPT）
 
@@ -47,7 +46,7 @@ auto 中 count 为每个提供商上限（count 5 时双后端合计最多 10 �
 $env:DS_SIWC_PROXY = "http://127.0.0.1:7890"
 ds openai login
 ds openai models
-ds search "Rust programming language" --provider openai --model MODEL --json
+ds search "Rust programming language" --model MODEL --json
 ```
 
 MODEL 替换为模型列表中的 ID，也可设置 DS_OPENAI_MODEL。多账户时使用 DS_OPENAI_ACCOUNT 指定 `ds openai status` 返回的账户 ID；`ds openai logout` 退出本地授权。正式 ds-tools 使用独立应用身份，需要重新授权一次。凭据由 SIWC 库与系统密钥链管理，不进入命令参数或 MCP 请求。未配置 DS_SIWC_PROXY 时使用直连，始终校验 TLS 证书。

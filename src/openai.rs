@@ -109,21 +109,10 @@ pub fn search(
     explicit_model: Option<&str>,
     cache: Option<&Cache>,
     mode: CacheMode,
-    auto: bool,
-) -> Result<Option<Cached<Vec<SearchResult>>>> {
-    // An unspecified model is not an invitation to pick one arbitrarily.
-    if auto
-        && explicit_model.is_none()
-        && std::env::var("DS_OPENAI_MODEL").map_or(true, |m| m.trim().is_empty())
-    {
-        return Ok(None);
-    }
+) -> Result<Cached<Vec<SearchResult>>> {
     let model = model(explicit_model)?;
     let client = client()?;
     let accounts = client.accounts()?;
-    if auto && accounts.is_empty() {
-        return Ok(None);
-    }
     let account = select_account(accounts)?;
     account.check_plan_use()?;
     cache::openai_search(
@@ -141,7 +130,6 @@ pub fn search(
             stream.finish()
         },
     )
-    .map(Some)
 }
 
 fn request_body(model: &str, query: &str) -> Value {
@@ -264,7 +252,6 @@ fn search_results(output: &[Value]) -> Result<Vec<SearchResult>> {
                 authority: None,
                 site_name: None,
                 date: None,
-                providers: Vec::new(),
             });
         }
     }

@@ -24,17 +24,16 @@ Unofficial tool.
 Known server-side extraction behavior (observed, not configurable): HTML tables are flattened into pipe-joined plain-text lines instead of Markdown tables, and content inside inactive tabs or otherwise hidden sections may be omitted entirely.
 
 
-## Default multi-provider search
+## Default web search
 
-`ds search "query"` and the MCP `search` tool now default to `auto`. They concurrently query eligible DeepSeek and OpenAI providers, skip unconfigured providers, and keep successful results if the other request fails. Both providers receive the query and may consume quota. OpenAI is eligible only with local ChatGPT authorization and an explicit model or DS_OPENAI_MODEL. If no backend succeeds, the call fails. An empty successful result is distinct from an error.
+`ds search "query"` and the MCP `search` tool use OpenAI by default, through native ChatGPT web search. OpenAI requires local ChatGPT authorization and a selected model (`--model` or `DS_OPENAI_MODEL`); if either is missing the call fails with an actionable message instead of falling back. Pass `--provider deepseek` (MCP `provider: "deepseek"`) to search through the DeepSeek Search API. There is no automatic aggregation, cross-provider URL deduplication or `providers` provenance field.
 
 ```sh
 ds search "Vision Transformer" --count 5 --json
 ds search "Vision Transformer" --provider deepseek
-ds search "Vision Transformer" --provider openai
 ```
 
-In auto mode, count is per provider (up to 10 total for two providers with count 5). Results retain provider order (DeepSeek first), deduplicate exact URLs, and include a `providers` array. For a duplicate, the first provider's row is kept without inventing scores or mixing fields. The CLI prints partial failure warnings to stderr; MCP appends a warning text block after the JSON result. DeepSeek-only options (need_content/min_rerank/min_authority) restrict auto to DeepSeek; they cannot be combined with an explicit OpenAI model. Explicit single-provider calls and the legacy `deepseek_search` tool retain their output contract. Use `--provider deepseek` to keep the old default behavior or limit query sharing and quota consumption. Caches and usage remain independent per backend.
+`count` is the cap for the selected backend (1-50). OpenAI keeps the provider's result order and its own exact-URL deduplication; `domain` filtering, character caps and output rendering are applied by the same shared core for both backends. DeepSeek-only options (`need_content`, `min_rerank`, `min_authority`) are rejected when combined with OpenAI. The legacy `deepseek_search` MCP tool keeps its fixed DeepSeek behavior. Cache keys and usage statistics remain separate per backend.
 
 ## OpenAI web search (Sign in with ChatGPT)
 
@@ -45,7 +44,7 @@ The OpenAI backend uses the official SIWC authorization protocol through the pin
 $env:DS_SIWC_PROXY = "http://127.0.0.1:7890"
 ds openai login
 ds openai models
-ds search "Rust programming language" --provider openai --model MODEL --json
+ds search "Rust programming language" --model MODEL --json
 ```
 
 Replace MODEL with an ID from the account's model list, or set DS_OPENAI_MODEL. With multiple local accounts, set DS_OPENAI_ACCOUNT to the ID from `ds openai status`. Use `ds openai logout` to sign out locally; manage authorization in ChatGPT separately. This is a separate app registration from the experimental probe. Sign in once again. Credentials are managed by the SIWC crate with the OS keychain, never passed in argv or MCP arguments. Only authorize the account you intend to use. The transport uses direct connections unless DS_SIWC_PROXY is set; TLS verification remains enabled.
