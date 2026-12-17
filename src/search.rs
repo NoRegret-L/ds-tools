@@ -8,7 +8,7 @@ use crate::cache::{self, Cache, CacheMode, Cached};
 use crate::config::Config;
 use crate::{credentials, openai, usage};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Provider {
     Auto,
     Deepseek,
