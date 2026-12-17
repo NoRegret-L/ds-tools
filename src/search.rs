@@ -67,9 +67,9 @@ type Branch = Result<Option<Outcome>>;
 pub async fn execute(config: &Config, request: Request) -> Result<Outcome> {
     request.validate()?;
     match request.provider {
-        Provider::Deepseek => run_deepseek(config, &request, false).await?.ok_or_else(|| {
-            anyhow::anyhow!("DeepSeek is not configured; run ds config set-key")
-        }),
+        Provider::Deepseek => run_deepseek(config, &request, false)
+            .await?
+            .ok_or_else(|| anyhow::anyhow!("DeepSeek is not configured; run ds config set-key")),
         Provider::Openai => run_openai(config, &request, false)
             .await?
             .ok_or_else(|| anyhow::anyhow!("OpenAI is not configured; run ds openai login")),
@@ -315,17 +315,12 @@ mod tests {
             .results
             .is_empty());
         assert!(aggregate(Ok(None), Ok(None)).is_err());
-        assert!(aggregate(
-            Err(anyhow::anyhow!("a")),
-            Err(anyhow::anyhow!("b"))
-        )
-        .is_err());
+        assert!(aggregate(Err(anyhow::anyhow!("a")), Err(anyhow::anyhow!("b"))).is_err());
     }
 
     #[test]
     fn auto_keeps_each_provider_limit_without_global_truncation() {
-        let result = aggregate(success(&["a", "b"], false), success(&["c", "d"], false))
-            .unwrap();
+        let result = aggregate(success(&["a", "b"], false), success(&["c", "d"], false)).unwrap();
         assert_eq!(result.results.len(), 4);
     }
 }
