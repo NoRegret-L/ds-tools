@@ -172,7 +172,7 @@ pub enum Command {
         json: bool,
 
         /// Write the output to this file instead of stdout
-        #[arg(long, value_name = "PATH", global = true)]
+        #[arg(short, long, value_name = "PATH", global = true)]
         output: Option<PathBuf>,
 
         /// Defaults to `usage` when omitted
@@ -376,7 +376,8 @@ mod search_cli_tests {
             count,
             max_chars,
             ..
-        } = cli.command else {
+        } = cli.command
+        else {
             panic!("expected search command");
         };
         assert_eq!(provider, crate::search::Provider::Auto);
