@@ -17,8 +17,8 @@ pub enum Command {
 
     /// Search the web through DeepSeek or OpenAI
     Search {
-        /// Search backend (auto combines eligible providers)
-        #[arg(long, value_enum, default_value = "auto")]
+        /// Search backend (auto | deepseek | openai)
+        #[arg(long, value_parser = parse_provider, default_value = "auto")]
         provider: crate::search::Provider,
 
         /// OpenAI model ID (or DS_OPENAI_MODEL)
@@ -29,17 +29,17 @@ pub enum Command {
         /// Reads from stdin when omitted and stdin is piped
         query: Option<String>,
 
-        /// Maximum results per provider (1-50)
-        #[arg(short, long, default_value_t = 10, value_parser = clap::value_parser!(u8).range(1..=50))]
-        count: u8,
+        /// Maximum results per provider (1-50); defaults to config.default_count
+        #[arg(short, long, value_parser = clap::value_parser!(u8).range(1..=50))]
+        count: Option<u8>,
 
         /// Include each result's page content
         #[arg(long)]
         need_content: bool,
 
-        /// Per-result character cap for summaries and content
-        #[arg(long, default_value_t = 300)]
-        max_chars: usize,
+        /// Per-result character cap for summaries and content; defaults to config.default_max_chars
+        #[arg(long)]
+        max_chars: Option<usize>,
 
         /// Print the structured JSON payload instead of a human-readable list
         #[arg(long)]
@@ -172,7 +172,7 @@ pub enum Command {
         json: bool,
 
         /// Write the output to this file instead of stdout
-        #[arg(short, long, value_name = "PATH", global = true)]
+        #[arg(long, value_name = "PATH", global = true)]
         output: Option<PathBuf>,
 
         /// Defaults to `usage` when omitted
@@ -213,6 +213,17 @@ pub enum Command {
 
     /// Diagnose configuration, credentials and connectivity
     Doctor,
+}
+
+fn parse_provider(value: &str) -> std::result::Result<crate::search::Provider, String> {
+    match value {
+        "auto" => Ok(crate::search::Provider::Auto),
+        "deepseek" => Ok(crate::search::Provider::Deepseek),
+        "openai" => Ok(crate::search::Provider::Openai),
+        other => Err(format!(
+            "unknown provider '{other}'; expected auto, deepseek or openai"
+        )),
+    }
 }
 
 #[derive(Debug, Subcommand)]
@@ -350,5 +361,26 @@ mod search_cli_tests {
             };
             assert_eq!(provider, expected);
         }
+    }
+
+    #[test]
+    fn search_rejects_unknown_provider() {
+        assert!(Cli::try_parse_from(["ds", "search", "test", "--provider", "bogus"]).is_err());
+    }
+
+    #[test]
+    fn search_defaults_leave_count_and_max_chars_unset() {
+        let cli = Cli::try_parse_from(["ds", "search", "test"]).unwrap();
+        let Command::Search {
+            provider,
+            count,
+            max_chars,
+            ..
+        } = cli.command else {
+            panic!("expected search command");
+        };
+        assert_eq!(provider, crate::search::Provider::Auto);
+        assert_eq!(count, None);
+        assert_eq!(max_chars, None);
     }
 }
