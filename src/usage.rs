@@ -8,6 +8,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 
+use crate::cache::Cached;
 use crate::config::Config;
 
 pub const KIND_SEARCH: &str = "search";
@@ -60,6 +61,16 @@ pub fn record(config: &Config, kind: &str, ok: bool, cached: bool) {
         cached,
     };
     let _ = append(&path, &event);
+}
+
+/// Record a cached call outcome, deriving success and cache-hit status once.
+pub fn record_cached<T>(config: &Config, kind: &str, outcome: &Result<Cached<T>>) {
+    record(
+        config,
+        kind,
+        outcome.is_ok(),
+        outcome.as_ref().is_ok_and(|o| o.from_cache),
+    );
 }
 
 fn append(path: &Path, event: &Event) -> Result<()> {
