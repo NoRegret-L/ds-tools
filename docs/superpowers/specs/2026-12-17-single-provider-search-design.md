@@ -40,24 +40,24 @@ MCP (mcp.rs) ─────────────┘
 ### 4.1 `src/search.rs`
 
 - `enum Provider { Openai, Deepseek }`，删除 `Auto`。默认值为 `Openai`。
-- `Request` 删除 `model` 之外无需变更；`Outcome` 删除 `warnings: Vec<String>`。
+- `Request` 字段保持不变（含 `model`）；`Outcome` 删除 `warnings: Vec<String>`。
+- `type Branch = Result<Outcome>`（去掉 `Option`）：单后端未配置/未授权直接返回 `Err`，不再有 `Ok(None)` 语义。
 - `execute()`：
 
   ```
-  validate() -> match provider {
-      Openai   => run_openai(config, &request).await?
-                     .ok_or_else(|| anyhow!("OpenAI search unavailable: {hint}")),
-      Deepseek => run_deepseek(config, &request).await?
-                     .ok_or_else(|| anyhow!("DeepSeek unavailable: {hint}")),
+  validate()?;
+  match provider {
+      Openai   => run_openai(config, &request).await,
+      Deepseek => run_deepseek(config, &request).await,
   }
   ```
 
 - 删除 `aggregate()`、`HashMap` 导入、`tokio::join!` 并发分支、`providers.clear()` 与 `providers.push()`。
-- `run_openai(config, request)` 去掉 `auto` 参数：不再静默返回 `Ok(None)`，未授权/未选模型直接 `Err`，错误信息包含：
+- `run_openai(config, request) -> Result<Outcome>` 去掉 `auto` 参数：未授权/未选模型直接 `Err`，错误信息包含：
 
   `OpenAI search requires local ChatGPT authorization and a model: run ds openai login, then set --model or DS_OPENAI_MODEL; or use --provider deepseek`
 
-- `run_deepseek(config, request)` 去掉 `auto` 参数，未配置 key 直接 `Err`：
+- `run_deepseek(config, request) -> Result<Outcome>` 去掉 `auto` 参数，未配置 key 直接 `Err`：
 
   `DeepSeek is not configured; run ds config set-key, or use --provider openai`
 
